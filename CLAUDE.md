@@ -22,7 +22,11 @@ Secrets, same names as PrimalLift: `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`,
 `KEYCHAIN_PASSWORD`, `TEAM_ID` (same values as PrimalLift) and
 `BUILD_PROVISION_PROFILE_BASE64` (an App Store profile for
 `com.miniminds.growsurfers`). Never revoke the shared distribution
-certificate. First push on 2026-12-17; secrets not added yet then.
+certificate. Works end to end: first TestFlight build installed on an iPhone
+on 2026-12-18. Signing uses the Apple Distribution certificate that expires
+2027-10-01 (`dist.p12`, shared with the owner's other apps) and the
+"Grow Surfers App Store" profile: renew both and update the secrets before then.
+Every push to `main` makes a new TestFlight build.
 
 ## Game loop
 
@@ -188,7 +192,7 @@ Ask before installing on the user's connected phone.
 Done: everything in the game loop above, saving, splash, icons, release APK
 (signed with the debug key). The new camera, track and physics were
 checked with tests and rendered frames only, not yet on an emulator or phone.
-iOS has never been built: it is meant to build on GitHub Actions (see "iOS build").
+iOS builds on GitHub Actions and installs from TestFlight (see "iOS build").
 
 The user's own art: creatures, sleds 1 to 4 and rival sled, backdrop layers,
 lighthouse, igloo, ice crystals, pine, house, hydrant, and for stage 2 car,
