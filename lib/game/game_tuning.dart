@@ -1,0 +1,311 @@
+/// Every gameplay and camera number in one place.
+///
+/// Units: depth/distance in metres, lateral position in lateral units (0 is the
+/// middle of the slope), sprite sizes and jump heights in design units
+/// ([designPerLateral] of them make one lateral unit).
+abstract final class GameTuning {
+  // ---------------------------------------------------------------- Race
+  /// Metres travelled per second for each displayed km/h. Real life is 1/3.6;
+  /// this is exaggerated so that the race feels fast.
+  static const double worldSpeedPerKmh = 0.45;
+
+  /// Long frames are simulated in steps of at most this many seconds.
+  static const double maxStep = 1 / 60;
+
+  /// Below this frame rate the game slows down instead of simulating more.
+  static const double maxFrameTime = 1 / 15;
+
+  /// How often the HUD is refreshed, in seconds.
+  static const double hudInterval = 1 / 15;
+
+  // -------------------------------------------------------------- Camera
+  /// Metres from the camera to the player. Smaller means a wider lens.
+  static const double cameraDepth = 11;
+
+  /// Screen heights, as a fraction from the top. The distance between the two
+  /// is the height of the camera above the snow.
+  static const double horizonFraction = 0.25;
+  static const double playerLineFraction = 0.5;
+
+  /// Screen widths covered by one lateral unit at the player. Sets how big the
+  /// player is: 0.38 makes the sled about 13% of the screen width.
+  static const double lateralUnitFraction = 0.38;
+
+  /// The same four for the close camera at the slingshot.
+  static const double closeCameraDepth = 12;
+  static const double closeHorizonFraction = 0.24;
+  static const double closePlayerLineFraction = 0.73;
+  static const double closeLateralUnitFraction = 0.7;
+
+  /// Seconds to pull back from the slingshot to the chase view.
+  static const double pullBackSeconds = 1.1;
+
+  /// Seconds the camera lags behind the player.
+  static const double lateralLag = 0.16;
+
+  /// The player never gets further than this from the middle of the view, in
+  /// screen widths.
+  static const double maxLateralLag = 0.24;
+  static const double heightLag = 0.09;
+  static const double yawLag = 0.22;
+  static const double pitchLag = 0.25;
+
+  /// 0 keeps the camera level, 1 tilts it fully with the slope.
+  static const double pitchFollow = 0.65;
+
+  /// Largest shift of the horizon by the pitch, in screen heights.
+  static const double maxPitchShift = 0.12;
+
+  /// Largest roll into a turn, in radians (about 4 degrees).
+  static const double maxRoll = 0.07;
+
+  /// Wider lens at high speed: the share by which things shrink.
+  static const double fovKick = 0.12;
+  static const double fovKickFromKmh = 60;
+  static const double fovKickFullKmh = 110;
+
+  /// Camera shake in design units.
+  static const double hitShake = 16;
+  static const double landingShake = 10;
+
+  /// Wider screens than this do not make everything bigger.
+  static const double maxScreenAspect = 0.62;
+  static const double designPerLateral = 300;
+
+  /// Design units in one metre of hill height.
+  static const double designPerMetreUp = 80;
+
+  /// Everything nearer than this is out of sight below the screen.
+  static const double despawnDepth = -8.5;
+  static const double drawDepth = 240;
+
+  /// Stage 3 shows more, because the jumps look down on the city.
+  static const double cityDrawDepth = 420;
+  static const double sceneryDepth = 170;
+  static const double spawnDepth = 120;
+
+  // --------------------------------------------------------------- Track
+  static const double segmentLength = 2;
+
+  /// Usual half width of the slope, and how far it narrows and widens.
+  static const double slopeHalfWidth = 2.3;
+  static const double minHalfWidth = 2;
+  static const double maxHalfWidth = 2.65;
+
+  /// Sharpest turn: change of heading (lateral units per metre) per metre.
+  static const double maxCurve = 0.0042;
+
+  /// Steepest hill: metres up per metre forward.
+  static const double maxSlope = 0.32;
+  static const double startStraight = 50;
+  static const double finishStraight = 60;
+  static const double biomeLength = 400;
+
+  /// Places for items on a slope of the usual width.
+  static const List<double> lanes = [
+    -2, -1.6, -1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2, 1.6, 2, //
+  ];
+  static const double firstRowDistance = 35;
+  static const double rowSpacing = 20;
+  static const double rampToObstacleGap = 6;
+
+  // ------------------------------------------------------ Street (stage 2)
+  /// Metres between two rows of houses on one side.
+  static const double houseSpacing = 13;
+
+  /// Metres behind a ramp where the car to fly over stands.
+  static const double rampToCarGap = 14;
+
+  /// Cars and houses fade out over this many metres behind the player.
+  static const double bigFadeDepth = 4;
+
+  /// How far the middle of a house in the way is inside the kerb.
+  static const double houseInStreet = 0.15;
+
+  // -------------------------------------------------------- City (stage 3)
+  /// Ramps of a [RampPlan] change the gravity during the flight, so that the
+  /// sled comes down at the planned place. These are the limits.
+  static const double minAimedGravity = 380;
+  static const double maxAimedGravity = 5200;
+
+  /// Air time pays more here, because flying is what this stage is about.
+  static const double cityAirCoinsPerSecond = 10;
+
+  /// Free metres behind a planned landing place.
+  static const double landingRoom = 26;
+
+  /// The rival drives faster, because the way leads down all the time, but
+  /// never so fast that a full upgrade cannot beat it.
+  static const double cityRivalExtraKmh = 7;
+  static const double cityRivalExtraPerWin = 3;
+  static const double cityRivalMaxKmh = 106;
+
+  /// Camera in long jumps: metres that the player rises in the picture before
+  /// the camera rises too, and how far it may stay behind.
+  static const double airHeadroom = 3;
+  static const double maxHeightLag = 2.6;
+
+  /// Share by which things shrink in a long jump, and the jump height in
+  /// metres for the full effect.
+  static const double airZoomOut = 0.14;
+  static const double airZoomHeight = 14;
+
+  /// Hitting a wall of houses or ice hard is worse than a bank of snow.
+  static const double wallHitLossKmh = 20;
+
+  // --------------------------------------------------------------- Speed
+  static const double minSpeedKmh = 18;
+
+  /// km/h gained per second on a slope of 1 (45 degrees) straight down.
+  static const double slopePull = 85;
+
+  /// km/h gained per second on ice.
+  static const double iceGain = 7;
+
+  /// Boosts last this much longer on ice and in the air.
+  static const double iceGlide = 1.8;
+  static const double airGlide = 1.6;
+
+  /// Seconds to get back to normal speed after a climb.
+  static const double climbRecovery = 1.6;
+
+  /// Most speed above or below normal.
+  static const double maxBoostKmh = 75;
+  static const double maxSlowdownKmh = 18;
+
+  static const double crystalBoostKmh = 4.5;
+  static const double rampBoostKmh = 8;
+
+  /// Pickups do not boost beyond this.
+  static const double maxPickupBoostKmh = 17;
+
+  /// Share of the speed that is left right after a full hit.
+  static const double stumbleSpeedFactor = 0.35;
+
+  /// Share of a full launch from which the Baby shows its speed picture.
+  static const double boostPoseFrom = 0.3;
+
+  // ------------------------------------------------------------ Steering
+  /// Lateral units per second while a side is held. The slope is about 4.6
+  /// wide.
+  static const double steerSpeed = 2.6;
+
+  /// A resting finger steers after this many seconds, so that the double tap
+  /// for a jump does not.
+  static const double steerHoldDelay = 0.12;
+
+  /// A finger that slides: pixels until it steers, and until it steers fully.
+  static const double steerDeadZone = 8;
+  static const double steerRadius = 40;
+
+  /// How eagerly the sled heads for the place it is steered to. Also sets how
+  /// softly steering starts and stops.
+  static const double steerResponsiveness = 9;
+
+  /// How fast it can change direction. Low means sliding.
+  static const double snowGrip = 22;
+  static const double iceGrip = 4;
+
+  /// How strongly turns push the player towards the outside.
+  static const double turnDrift = 2.6;
+
+  // --------------------------------------------------------------- Banks
+  /// The wall starts this far inside the edge and can be ridden this far out.
+  static const double bankInside = 0.35;
+  static const double bankRide = 0.3;
+
+  /// How fast the wall pushes back to the slope, per second.
+  static const double bankStiffness = 3.2;
+
+  /// Sideways speed above which hitting the wall costs speed.
+  static const double bankHardHit = 2.4;
+
+  /// The same for the walls of stage 3: holding on into them costs speed.
+  static const double wallHardHit = 1.6;
+  static const double bankHitLossKmh = 12;
+
+  // ----------------------------------------------------------------- Air
+  static const double gravity = 1300;
+  static const double rampTakeOff = 820;
+
+  /// The player's own jump (double tap) is lower than a ramp's.
+  static const double hopTakeOff = 455;
+  static const double hopSeconds = 2 * hopTakeOff / gravity;
+
+  /// Seconds on the ground before the player can jump again.
+  static const double hopRest = 0.25;
+
+  /// Above this height the player passes over things on the ground.
+  static const double groundClearance = 35;
+
+  /// The same for cars, trucks and houses. Higher than the player's own jump.
+  static const double bigClearance = 90;
+
+  /// Air time counts after this many seconds and then pays per second.
+  static const double airTimeFrom = 0.35;
+  static const double airCoinsPerSecond = 10;
+
+  /// Landing from this fall speed counts as hard.
+  static const double hardLanding = 420;
+
+  // --------------------------------------------------------------- Touch
+  /// Longest press that counts as a tap, and longest pause between two taps.
+  static const double tapTime = 0.25;
+  static const double doubleTapPause = 0.3;
+
+  /// Finger movement in pixels that makes it no tap any more.
+  static const double tapSlop = 18;
+
+  // ----------------------------------------------------------- Slingshot
+  /// Longest pull, as a fraction of the screen height.
+  static const double maxPullFraction = 0.11;
+
+  /// Releasing with less power than this puts the sled back.
+  static const double minLaunchPower = 0.15;
+
+  /// How far a full sideways pull sends the player across the track.
+  static const double launchAimLateral = 0.5;
+
+  // --------------------------------------------------------------- Rival
+  static const double botStartLateral = 0.4;
+  static const double botScale = 1;
+  static const double botLateralSpeed = 1.6;
+  static const double botLookAhead = 20;
+
+  // -------------------------------------------------------- With friends
+  /// Lateral units between two places at the start line. Neighbours share a
+  /// post of their slingshots.
+  static const double startSpacing = 0.52;
+
+  /// The same size for everyone, so that nobody is easier to hit.
+  static const double friendsBodyScale = 0.9;
+
+  /// How close the camera is at the start, 0..1. Far enough to see all four.
+  static const double friendsStartClose = 0.36;
+
+  /// Seconds the others have to arrive after the first one.
+  static const double finishWait = 20;
+
+  /// Seconds between two positions sent to the others in a room.
+  static const double pingInterval = 0.1;
+
+  /// How a friend's sled follows the positions received: metres behind or
+  /// ahead at which it jumps there, and how fast it closes smaller gaps.
+  static const double remoteSnapGap = 25;
+  static const double remoteCatchUp = 3;
+  static const double remoteSideCatchUp = 8;
+
+  /// km/h that the stand-in bots are faster or slower than the normal speed,
+  /// so that a decent player can come in at any place. They take no crystals,
+  /// but also hit nothing and never fly off a ramp. One for each bot.
+  static const List<double> standInSlopeKmh = [2, 6, 10];
+  static const List<double> standInStreetKmh = [-2, 1, 4];
+  static const List<double> standInCityKmh = [-16, -13, -10];
+
+  /// Names are shown up to this many metres ahead.
+  static const double nameDepth = 70;
+
+  // ------------------------------------------------------------- Effects
+  static const double speedLinesFromKmh = 75;
+  static const double trailSeconds = 1.8;
+}

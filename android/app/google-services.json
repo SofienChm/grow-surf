@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "521924255581",
+    "firebase_url": "https://grow-surfers-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "grow-surfers",
+    "storage_bucket": "grow-surfers.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:521924255581:android:c8db43d6531f9a867c52b4",
+        "android_client_info": {
+          "package_name": "com.miniminds.growsurfers"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDneU6FEEdxXjYyarQegjp6I_0fjYo3lNo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,333 @@
+import 'dart:math' as math;
+
+import 'package:flame/components.dart';
+
+import '../models/race_stage.dart';
+import 'grow_surfers_game.dart';
+import 'components/collectible_component.dart';
+import 'components/finish_gate_component.dart';
+import 'components/obstacle_component.dart';
+import 'components/ramp_component.dart';
+import 'components/track_entity.dart';
+import 'game_tuning.dart';
+import 'stage_layout.dart';
+
+/// Fills the track with rows of entities just inside the spawn depth.
+class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
+  TrackManager({math.Random? random}) : _source = random ?? math.Random();
+
+  /// Gives every race another track.
+  final math.Random _source;
+
+  /// Decides the things on the current track.
+  late math.Random _random = _source;
+
+  /// Coins pay nothing in a race with friends, so there are none.
+  bool _hasCoins = true;
+
+  int newSeed() => _source.nextInt(1 << 31);
+  final List<TrackEntity> _entities = [];
+  double _nextRow = GameTuning.firstRowDistance;
+  int _nextRamp = 0;
+
+  /// Lane of the pickups. It wanders over the slope and guides the player.
+  int _trailLane = GameTuning.lanes.length ~/ 2;
+
+  Iterable<TrackEntity> get entities => _entities;
+
+  /// Lays out a new track. With a [seed] everything on it is the same each
+  /// time and on every phone.
+  void reset({
+    RaceStage stage = RaceStage.slope,
+    int? seed,
+    bool hasCoins = true,
+  }) {
+    _random = seed == null ? _source : math.Random(seed);
+    _hasCoins = hasCoins;
+    for (final entity in _entities) {
+      entity.removeFromParent();
+    }
+    _entities.clear();
+    _nextRow = GameTuning.firstRowDistance;
+    _nextRamp = 0;
+    _trailLane = GameTuning.lanes.length ~/ 2;
+    game.perspective.course.generate(_random.nextInt(1 << 31), stage: stage);
+    _spawn(FinishGateComponent(trackDistance: stage.raceLength));
+  }
+
+  /// Replaces everything on the track and stops adding more. For tests.
+  void useOnly(List<TrackEntity> entities) {
+    for (final entity in _entities) {
+      entity.removeFromParent();
+    }
+    _entities.clear();
+    _nextRow = double.infinity;
+    entities.forEach(_spawn);
+  }
+
+  /// Advances the simulation. Only called while the race is running.
+  void advance() {
+    _entities.removeWhere((entity) => entity.isRemoving || entity.isRemoved);
+    final course = game.perspective.course;
+    final horizon = game.player.travelled + course.theme.spawnDepth;
+    // Keep the finish straight clear.
+    final lastRow = course.raceLength - GameTuning.rowSpacing;
+    while (_nextRow <= horizon && _nextRow < lastRow) {
+      final layout = course.layout;
+      if (layout != null) {
+        final section = layout.sectionAt(_nextRow);
+        if (_spawnPlannedRamp(_nextRow + section.rowSpacing * 1.3)) continue;
+        _spawnSectionRow(_nextRow, section);
+        _nextRow += section.rowSpacing;
+        continue;
+      }
+      // Cars are big, so the street stays clear for longer before a ramp.
+      final rampRoom = GameTuning.rowSpacing * (_isStreet ? 1.3 : 0.5);
+      if (!_spawnRampBefore(_nextRow + rampRoom)) {
+        _isStreet ? _spawnStreetRow(_nextRow) : _spawnRow(_nextRow);
+      }
+      _nextRow += GameTuning.rowSpacing;
+    }
+  }
+
+  bool get _isStreet => game.perspective.course.isStreet;
+
+  /// Builds the next ramp of the course if it stands before [end]. The rows
+  /// behind it stay away, so that there is room to fly.
+  bool _spawnRampBefore(double end) {
+    final ramps = game.perspective.course.ramps;
+    if (_nextRamp >= ramps.length || ramps[_nextRamp].distance > end) {
+      return false;
+    }
+    final ramp = ramps[_nextRamp++];
+    final at = ramp.distance;
+    _spawn(RampComponent(trackDistance: at, lateral: ramp.lateral));
+    _spawnObstacle(
+      _isStreet ? ObstacleKind.car : ObstacleKind.log,
+      at + (_isStreet ? GameTuning.rampToCarGap : GameTuning.rampToObstacleGap),
+      ramp.lateral,
+    );
+    for (final side in const [-0.6, 0.6]) {
+      _spawnCollectible(CollectibleKind.crystal, at, ramp.lateral + side);
+    }
+    for (var i = 0; i < 2; i++) {
+      _spawnCollectible(CollectibleKind.coin, at + 40 + i * 4, ramp.lateral);
+    }
+    _nextRow = math.max(_nextRow, at + 38);
+    return true;
+  }
+
+  /// Stage 3: the next ramp, crystals that lead to it and coins behind the
+  /// landing place. Nothing else stands where the sled may come down.
+  bool _spawnPlannedRamp(double end) {
+    final ramps = game.perspective.course.ramps;
+    if (_nextRamp >= ramps.length || ramps[_nextRamp].distance > end) {
+      return false;
+    }
+    final ramp = ramps[_nextRamp++];
+    final plan = ramp.plan!;
+    final at = ramp.distance;
+    _spawn(RampComponent(trackDistance: at, lateral: ramp.lateral, plan: plan));
+    void pickup(CollectibleKind kind, double at) =>
+        _spawnPickup(kind, at, ramp.lateral);
+    for (final before in const [11.0, 7.0, 3.0]) {
+      pickup(CollectibleKind.crystal, at - before);
+    }
+    if (!plan.isBig) {
+      _spawn(
+        ObstacleComponent(
+          kind: ObstacleKind.buriedCar,
+          trackDistance: at + GameTuning.rampToCarGap + 8,
+          lateral: ramp.lateral,
+          variant: _random.nextInt(1 << 10),
+        ),
+      );
+    }
+    final landing = at + plan.flight;
+    for (var i = 0; i < 3; i++) {
+      pickup(CollectibleKind.coin, landing + 8 + i * 4);
+    }
+    _nextRow = math.max(_nextRow, landing + GameTuning.landingRoom);
+    return true;
+  }
+
+  void _spawnSectionRow(double at, StageSection section) {
+    if (section.obstacles.isEmpty) return;
+    _moveTrail();
+    final trail = GameTuning.lanes[_trailLane];
+    _spawnTrail(at, trail);
+    ObstacleKind any() =>
+        section.obstacles[_random.nextInt(section.obstacles.length)];
+    final kind = any();
+    if (_random.nextDouble() < 0.35) {
+      // In the way after the pickups.
+      _spawnObstacle(kind, at + 11, trail.clamp(-1.6, 1.6));
+      return;
+    }
+    _spawnObstacle(kind, at + 2, _streetLaneFor(kind, trail));
+    if (_random.nextDouble() < 0.5) {
+      final other = any();
+      _spawnObstacle(other, at + 10, _streetLaneFor(other, trail));
+    }
+  }
+
+  /// The [preferred] lane if it is clear, otherwise the closest clear one.
+  double safestLane({
+    required double from,
+    required double lookAhead,
+    required double preferred,
+  }) {
+    final blocked = {
+      for (final entity in _entities)
+        if ((entity is ObstacleComponent || entity is RampComponent) &&
+            entity.trackDistance > from &&
+            entity.trackDistance < from + lookAhead)
+          entity,
+    };
+    bool isFree(double lane) => blocked.every(
+      (entity) =>
+          (entity.lateral - lane).abs() >
+          math.max(0.42, entity.halfWidth + 0.18),
+    );
+    if (isFree(preferred)) return preferred;
+    final clear = GameTuning.lanes.where(isFree);
+    if (clear.isEmpty) return preferred;
+    return clear.reduce(
+      (a, b) => (a - preferred).abs() <= (b - preferred).abs() ? a : b,
+    );
+  }
+
+  /// A row is a short line of pickups with one or two obstacles around it. The
+  /// rest of the wide slope stays open.
+  void _spawnRow(double at) {
+    const lanes = GameTuning.lanes;
+    _moveTrail();
+    final trail = lanes[_trailLane];
+    final beside = lanes[_trailLane + (_random.nextBool() ? 1 : -1)];
+    final roll = _random.nextDouble();
+    if (roll < 0.4) {
+      _spawnTrail(at, trail);
+      _spawnObstacle(_anySolid(), at, beside);
+      _spawnObstacle(_anyObstacle(), at + 6, _laneAwayFromTrail());
+    } else if (roll < 0.7) {
+      // Something in the way after the pickups: steer around or jump.
+      _spawnTrail(at, trail);
+      _spawnObstacle(_anySolid(), at + 11, trail);
+    } else {
+      _spawnTrail(at, trail);
+      _spawnObstacle(_anyObstacle(), at + 3, _laneAwayFromTrail());
+    }
+  }
+
+  void _moveTrail() => _trailLane = (_trailLane + _random.nextInt(5) - 2).clamp(
+    1,
+    GameTuning.lanes.length - 2,
+  );
+
+  /// Stage 2: like [_spawnRow], but with cars, trucks and houses. They are
+  /// wide, so they keep more distance from the pickups.
+  void _spawnStreetRow(double at) {
+    _moveTrail();
+    final trail = GameTuning.lanes[_trailLane];
+    _spawnTrail(at, trail);
+    final vehicle = _random.nextDouble() < 0.6
+        ? ObstacleKind.car
+        : ObstacleKind.truck;
+    final roll = _random.nextDouble();
+    if (roll < 0.2) {
+      // A house sticks out into the street, across from the pickups.
+      final side = trail > 0 ? -1 : 1;
+      final kerb = game.perspective.course.halfWidth(at + 3);
+      _spawn(
+        ObstacleComponent(
+          kind: ObstacleKind.cottage,
+          trackDistance: at + 3,
+          lateral: side * (kerb - GameTuning.houseInStreet),
+          mirrored: side > 0,
+        ),
+      );
+    } else if (roll < 0.5) {
+      // In the way after the pickups. Leaves time to steer back.
+      _spawnObstacle(vehicle, at + 11, trail.clamp(-1.6, 1.6));
+      _nextRow += 6;
+    } else {
+      _spawnObstacle(vehicle, at + 2, _streetLaneFor(vehicle, trail));
+      if (_random.nextBool()) {
+        const small = ObstacleKind.smallOnStreet;
+        final kind = small[_random.nextInt(small.length)];
+        _spawnObstacle(kind, at + 10, _streetLaneFor(kind, trail));
+      }
+    }
+  }
+
+  /// A random lane with room for a sled between [kind] and the [trail].
+  double _streetLaneFor(ObstacleKind kind, double trail) {
+    final free = [
+      for (final lane in GameTuning.lanes)
+        if ((lane - trail).abs() >= kind.halfWidth + 0.4 &&
+            (!kind.isBig || lane.abs() <= 1.6))
+          lane,
+    ];
+    return free[_random.nextInt(free.length)];
+  }
+
+  void _spawnTrail(double at, double lateral) {
+    _spawnCollectible(CollectibleKind.crystal, at, lateral);
+    if (_random.nextDouble() < 0.4) return;
+    _spawnCollectible(
+      _random.nextDouble() < 0.4
+          ? CollectibleKind.coin
+          : CollectibleKind.crystal,
+      at + 4,
+      lateral,
+    );
+  }
+
+  /// A random lane at least two lanes away from the pickups.
+  double _laneAwayFromTrail() {
+    final free = [
+      for (var i = 0; i < GameTuning.lanes.length; i++)
+        if ((i - _trailLane).abs() >= 2) GameTuning.lanes[i],
+    ];
+    return free[_random.nextInt(free.length)];
+  }
+
+  ObstacleKind _anyObstacle() =>
+      ObstacleKind.onSlope[_random.nextInt(ObstacleKind.onSlope.length)];
+
+  ObstacleKind _anySolid() {
+    final kind = _anyObstacle();
+    return kind == ObstacleKind.snowdrift ? ObstacleKind.rock : kind;
+  }
+
+  void _spawnObstacle(ObstacleKind kind, double at, double lateral) => _spawn(
+    ObstacleComponent(
+      kind: kind,
+      trackDistance: at,
+      lateral: _fit(lateral, at),
+      mirrored: kind.isBig && _random.nextBool(),
+      variant: at.round(),
+    ),
+  );
+
+  /// Moves things closer together where the slope is narrow.
+  double _fit(double lateral, double at) =>
+      lateral *
+      game.perspective.course.halfWidth(at) /
+      GameTuning.slopeHalfWidth;
+
+  void _spawnCollectible(CollectibleKind kind, double at, double lateral) =>
+      _spawnPickup(kind, at, _fit(lateral, at));
+
+  void _spawnPickup(CollectibleKind kind, double at, double lateral) {
+    if (kind == CollectibleKind.coin && !_hasCoins) return;
+    _spawn(
+      CollectibleComponent(kind: kind, trackDistance: at, lateral: lateral),
+    );
+  }
+
+  void _spawn(TrackEntity entity) {
+    _entities.add(entity);
+    game.world.add(entity);
+  }
+}
