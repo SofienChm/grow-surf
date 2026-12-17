@@ -6,7 +6,8 @@ only. Dart package `grow_surfers`, app ID `com.miniminds.growsurfers` (final,
 Android and iOS, chosen 2026-12-17). Firebase (`firebase_core`, `firebase_auth`,
 `firebase_database`) for races with friends, kept below `firebase_core` 4.14
 (see the note in `pubspec.yaml`): newer ones need Flutter 3.38+ on iOS.
-Not a git repository yet (planned: GitHub, for the iOS build).
+Git repo `https://github.com/SofienChm/grow-surf`, branch `main`.
+A push to `main` starts the iOS build.
 
 ## iOS build (TestFlight)
 
@@ -21,7 +22,7 @@ Secrets, same names as PrimalLift: `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`,
 `KEYCHAIN_PASSWORD`, `TEAM_ID` (same values as PrimalLift) and
 `BUILD_PROVISION_PROFILE_BASE64` (an App Store profile for
 `com.miniminds.growsurfers`). Never revoke the shared distribution
-certificate. Not run yet (2026-12-17).
+certificate. First push on 2026-12-17; secrets not added yet then.
 
 ## Game loop
 
