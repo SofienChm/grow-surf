@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'game/grow_surfers_game.dart';
 import 'services/ad_reward_service.dart';
 import 'services/progression_service.dart';
+import 'services/settings_service.dart';
 import 'ui/overlays/friends_menu_overlay.dart';
 import 'ui/overlays/friends_results_overlay.dart';
 import 'ui/overlays/game_over_overlay.dart';
 import 'ui/overlays/hud_overlay.dart';
 import 'ui/overlays/launch_overlay.dart';
 import 'ui/overlays/pause_overlay.dart';
+import 'ui/overlays/settings_overlay.dart';
 import 'ui/overlays/start_menu_overlay.dart';
 import 'ui/game_style.dart';
 import 'ui/splash_gate.dart';
@@ -30,6 +32,7 @@ class _GrowSurfersAppState extends State<GrowSurfersApp> {
       GrowSurfersGame(
         progression: SavedProgressionService(),
         ads: const NoAdRewardService(),
+        settings: GameSettings.saved(),
       );
 
   static const TextStyle _buttonText = TextStyle(
@@ -83,6 +86,7 @@ class _GrowSurfersAppState extends State<GrowSurfersApp> {
                   FriendsMenuOverlay(game: game),
               GameOverlays.friendsResults: (_, game) =>
                   FriendsResultsOverlay(game: game),
+              GameOverlays.settings: (_, game) => SettingsOverlay(game: game),
             },
           ),
         ),

@@ -25,11 +25,13 @@ import 'package:grow_surfers/models/friends_room.dart';
 import 'package:grow_surfers/services/ad_reward_service.dart';
 import 'package:grow_surfers/services/friends_service.dart';
 import 'package:grow_surfers/services/progression_service.dart';
+import 'package:grow_surfers/services/settings_service.dart';
 import 'package:grow_surfers/ui/overlays/upgrade_card.dart';
 import 'package:grow_surfers/ui/splash_gate.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +43,7 @@ Future<GrowSurfersGame> _pumpGame(
   PlayerProfile profile = const PlayerProfile(),
   bool skipSplash = true,
   FriendsService? friends,
+  RaceStage? onlyArtOf,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -53,7 +56,12 @@ Future<GrowSurfersGame> _pumpGame(
   );
   // Image decoding needs real time, so do it before the fake clock starts.
   await tester.runAsync(() async {
-    await game.sprites.load(game.images);
+    // Normally all art, so that tests can switch stages without waiting.
+    await game.sprites.load(
+      game.images,
+      stage: onlyArtOf ?? RaceStage.slope,
+      everything: onlyArtOf == null,
+    );
     final splashDecoded = Completer<void>();
     SplashGate.image
         .resolve(ImageConfiguration.empty)
@@ -617,7 +625,7 @@ void main() {
     await tester.tap(find.text('STAGE 3'));
     await tester.pump();
     expect(game.perspective.course.stage, RaceStage.city);
-    expect(find.text('Rival 71 km/h'), findsOneWidget);
+    expect(find.text('Rival 72 km/h'), findsOneWidget);
     expect(game.stats.value.outcome, RunOutcome.inProgress);
   });
 
@@ -1625,10 +1633,7 @@ void main() {
         step(game, friends);
         if (i == 600) {
           // Follows Bob closely, wherever the messages say he is.
-          expect(
-            (bob.travelled - friends.bobTravelled).abs(),
-            lessThan(3),
-          );
+          expect((bob.travelled - friends.bobTravelled).abs(), lessThan(3));
           expect(bob.lateral, closeTo(friends.bobLateral, 0.05));
         }
       }
@@ -1695,6 +1700,118 @@ void main() {
       await tester.tap(find.text('PRACTICE WITH BOTS'));
       await tester.pump();
       expect(game.phase, GamePhase.aiming);
+    });
+  });
+
+  group('art of each stage', () {
+    void render(GrowSurfersGame game) {
+      final recorder = ui.PictureRecorder();
+      game.render(Canvas(recorder));
+      recorder.endRecording().dispose();
+    }
+
+    for (final stage in RaceStage.values) {
+      testWidgets('every stage finds all its art (${stage.name})', (
+        tester,
+      ) async {
+        final game = await _pumpGame(tester, onlyArtOf: stage);
+        _openStage(game, stage);
+        await tester.pump();
+        // The menu showed stage 1 first, without its art.
+        game.sprites.missing.clear();
+        await _launch(tester);
+        expect(game.isRunning, isTrue);
+        final random = Random(2);
+        var frame = 0;
+        while (game.isRunning) {
+          if (frame % 40 == 0) {
+            game.player.steerTo((random.nextDouble() - 0.5) * 3);
+          }
+          game.update(_frame);
+          if (frame++ % 12 == 0) render(game);
+        }
+        expect(game.sprites.missing, isEmpty);
+      });
+    }
+
+    testWidgets('a stage waits for its art; the others are freed', (
+      tester,
+    ) async {
+      final game = await _pumpGame(tester, onlyArtOf: RaceStage.slope);
+      expect(game.sprites.isReady(RaceStage.city), isFalse);
+      _openStage(game, RaceStage.city);
+      await tester.pump();
+      await tester.tap(find.text('TAP TO PLAY'));
+      await tester.pump();
+      expect(game.phase, GamePhase.home, reason: 'the art is not there yet');
+      for (var i = 0; i < 300 && game.phase == GamePhase.home; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(game.phase, GamePhase.aiming, reason: 'goes on once loaded');
+      expect(game.sprites.isReady(RaceStage.city), isTrue);
+      expect(game.sprites.isReady(RaceStage.slope), isFalse);
+      expect(game.sprites.isReady(RaceStage.street), isFalse);
+      // While loading, the menu showed the stage without some of its art.
+      game.sprites.missing.clear();
+      render(game);
+      expect(game.sprites.missing, isEmpty);
+    });
+  });
+
+  group('settings', () {
+    testWidgets('the gear opens the settings, not the race', (tester) async {
+      final game = await _pumpGame(tester);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump();
+      expect(find.text('Steering speed'), findsOneWidget);
+      // A tap beside the card does not start a race.
+      await tester.tapAt(const Offset(30, 880));
+      await tester.pump();
+      expect(game.phase, GamePhase.home);
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(find.text('Steering speed'), findsNothing);
+      expect(find.text('TAP TO PLAY'), findsOneWidget);
+    });
+
+    testWidgets('quicker steering crosses the slope faster', (tester) async {
+      Future<double> crossing(double steering) async {
+        final game = await _startGame(tester);
+        game.settings.setSteering(steering);
+        game.track.useOnly(const []);
+        final hold = await tester.startGesture(const Offset(380, 600));
+        for (var i = 0; i < 30; i++) {
+          game.update(_frame);
+        }
+        await hold.up();
+        return game.player.lateral;
+      }
+
+      final calm = await crossing(GameSettings.minSteering);
+      final normal = await crossing(1);
+      final quick = await crossing(GameSettings.maxSteering);
+      expect(normal, greaterThan(calm * 1.2));
+      expect(quick, greaterThan(normal * 1.2));
+    });
+
+    test('steering stays inside its range', () {
+      final settings = GameSettings()..setSteering(5);
+      expect(settings.steering.value, GameSettings.maxSteering);
+      settings.setSteering(0);
+      expect(settings.steering.value, GameSettings.minSteering);
+    });
+
+    test('a short slide steers fully when steering is quick', () {
+      final input = SteeringInput()
+        ..sensitivity = GameSettings.maxSteering
+        ..press(1, onRightHalf: true)
+        ..move(1, GameTuning.steerRadius / GameSettings.maxSteering);
+      expect(input.direction, 1);
+      input.sensitivity = 1;
+      expect(input.direction, lessThan(1));
     });
   });
 }

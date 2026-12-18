@@ -23,6 +23,10 @@ class PauseOverlay extends StatelessWidget {
             onPressed: game.leaveMatch,
             child: const Text('Leave'),
           ),
+          OutlinedButton(
+            onPressed: game.openSettings,
+            child: const Text('Settings'),
+          ),
         ],
       );
     }
@@ -33,6 +37,10 @@ class PauseOverlay extends StatelessWidget {
         OutlinedButton(
           onPressed: game.giveUp,
           child: const Text('Give up and collect coins'),
+        ),
+        OutlinedButton(
+          onPressed: game.openSettings,
+          child: const Text('Settings'),
         ),
       ],
     );

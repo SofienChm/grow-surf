@@ -64,6 +64,13 @@ abstract class FriendsService {
   /// Time from pressing START to GO.
   static const int countdownMs = 4500;
 
+  /// Old rooms are cleared away when someone makes a new room: those nobody
+  /// is in any more after [roomQuietMs], all of them after [roomMaxAgeMs].
+  /// The same numbers are in `database.rules.json`.
+  static const int roomQuietMs = 60 * 60 * 1000;
+  static const int roomMaxAgeMs = 24 * 60 * 60 * 1000;
+  static const int sweepLimit = 30;
+
   static String cleanCode(String code) => code.trim().toUpperCase();
 }
 
@@ -128,6 +135,7 @@ class FirebaseFriendsService implements FriendsService {
   }) async {
     final id = await _signIn();
     await leaveRoom();
+    unawaited(_sweepOldRooms());
     final me = RoomPlayer(id: id, name: name, look: look, slot: 0);
     for (var tries = 0; tries < 8; tries++) {
       final code = String.fromCharCodes([
@@ -143,6 +151,7 @@ class FirebaseFriendsService implements FriendsService {
         () => ref.set({
           'host': id,
           'stage': stage.index,
+          'made': ServerValue.timestamp,
           'players': {id: me.toJson()},
         }),
       );
@@ -189,6 +198,7 @@ class FirebaseFriendsService implements FriendsService {
     _raw.clear();
     _pings.clear();
     await _guard(() => ref.child('players/$id').onDisconnect().remove());
+    await _guard(() => ref.child('live/$id').onDisconnect().remove());
     for (final part in ['host', 'stage', 'players', 'race']) {
       _listeners.add(
         ref.child(part).onValue.listen((event) {
@@ -208,7 +218,9 @@ class FirebaseFriendsService implements FriendsService {
       ..add(live.onChildAdded.listen(ping))
       ..add(live.onChildChanged.listen(ping))
       ..add(
-        live.onChildRemoved.listen((event) => _pings.remove(event.snapshot.key)),
+        live.onChildRemoved.listen(
+          (event) => _pings.remove(event.snapshot.key),
+        ),
       );
   }
 
@@ -237,6 +249,7 @@ class FirebaseFriendsService implements FriendsService {
     if (ref == null || id == null) return;
     try {
       await ref.child('players/$id').onDisconnect().cancel();
+      await ref.child('live/$id').onDisconnect().cancel();
       final others = room?.players.where((one) => one.id != id) ?? [];
       if (others.isEmpty) {
         if (room?.hostId != id) await ref.child('host').set(id);
@@ -258,6 +271,31 @@ class FirebaseFriendsService implements FriendsService {
     _raw.clear();
     _pings.clear();
     _room.value = null;
+  }
+
+  /// Rooms stay in the database when everyone in them closed the app
+  /// without leaving. Each new room removes some of those. Never fails.
+  Future<void> _sweepOldRooms() async {
+    try {
+      final now = serverNow;
+      // A minute of room for clocks that are a bit off.
+      final quietBefore = now - FriendsService.roomQuietMs - 60 * 1000;
+      final snapshot = await _database
+          .ref('rooms')
+          .orderByChild('made')
+          .endAt(quietBefore)
+          .limitToFirst(FriendsService.sweepLimit)
+          .get()
+          .timeout(const Duration(seconds: 12));
+      for (final room in snapshot.children) {
+        final made = room.child('made').value;
+        final tooOld =
+            made is num && made < now - FriendsService.roomMaxAgeMs - 60 * 1000;
+        if (!room.child('players').exists || tooOld) await room.ref.remove();
+      }
+    } catch (error) {
+      debugPrint('Clearing old rooms failed: $error');
+    }
   }
 
   @override

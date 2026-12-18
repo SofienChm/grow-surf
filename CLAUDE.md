@@ -52,7 +52,8 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
   has its own saved coins, upgrades, age and rival (`selectStage`). The choice is kept until the app closes, not saved.
 - The rival starts at 64 km/h and gains 3.5 per win (max 94). Intended balance:
   the first 2 to 4 runs are lost, then upgrades lead to a win. In stage 3 the
-  rival is 7 km/h faster plus 3 more per win (max 106).
+  rival is 8 km/h faster plus 3 more per win (max 106). It was 7 until
+  2026-12-18, when quicker steering let the first runs be won.
 
 ### Race with friends (second part of the game)
 
@@ -81,7 +82,12 @@ coins, each player picks a character (the user will draw them later).
 - Firebase project `grow-surfers` (not the empty `growsurfers`). Realtime
   Database in europe-west1; rules in `database.rules.json`, deploy with
   `firebase deploy --only database --project grow-surfers`; guest (anonymous) sign-in
-  is on. `lib/firebase_options.dart` and `android/app/google-services.json`
+  is on. Deploy the rules before an app version that needs them is released.
+- Old rooms: rooms have `made` (server time). Each phone removes its own
+  player and `live` entry when it disconnects (`onDisconnect`). CREATE ROOM
+  also deletes up to 30 old rooms: those without players after 1 hour, all
+  after 24 hours (`FriendsService.roomQuietMs`, `roomMaxAgeMs`; the same
+  numbers are in the rules, which allow only that query and those deletes). `lib/firebase_options.dart` and `android/app/google-services.json`
   come from `flutterfire configure`; run it again after adding a platform.
   Nothing signs in or connects until a room is used.
 - Firebase needs Kotlin 2.3 (`android/settings.gradle.kts`) and the
@@ -93,7 +99,9 @@ coins, each player picks a character (the user will draw them later).
 | File | Role |
 | --- | --- |
 | `app.dart` | App widget, creates the services, registers overlays |
-| `game/grow_surfers_game.dart` | `GamePhase` flow, race loop, drag input, overlay switching |
+| `game/grow_surfers_game.dart` | `GamePhase` flow, race loop, stages, overlay switching |
+| `game/friends_race.dart` | Part of the game library: race with friends (match, rooms, pings, finish times) |
+| `game/touch_controls.dart` | Part of the game library: slingshot pull, steering, double tap |
 | `game/game_tuning.dart` | All numbers: camera, track, speed, grip, banks, air |
 | `game/course.dart` | Seeded endless list of 2 m segments: curve, height, width, ice, ramps, biomes |
 | `game/stage_theme.dart` | Looks and camera of each stage: sky, fog, view distance, backdrop layers |
@@ -111,9 +119,9 @@ coins, each player picks a character (the user will draw them later).
 | `models/friends_match.dart` | Race with friends: seed, racers, looks, ranking |
 | `models/friends_room.dart`, `services/friends_service.dart` | Rooms in the database (`rooms/{code}`: host, stage, players, race, live) and the Firebase service |
 | `models/run_stats.dart` | HUD snapshot and `RunReward` |
-| `services/` | `SavedProgressionService`; ads are a stub; missions list is empty |
+| `services/` | `SavedProgressionService`; `GameSettings` (steering speed, saved); ads are a stub; missions list is empty |
 | `ui/game_style.dart` | UI colours, `GameText` (outlined), `GamePill`; font Lilita One (OFL) |
-| `ui/splash_gate.dart`, `ui/overlays/` | Splash, home (`home_side_buttons.dart`, `upgrade_card.dart`; `stage_selector.dart` is only in the friends menu), launch, HUD, pause, game over |
+| `ui/splash_gate.dart`, `ui/overlays/` | Splash, home (`home_side_buttons.dart`, `upgrade_card.dart`; `stage_selector.dart` is only in the friends menu), launch, HUD, pause, game over, settings (gear on the home menu, button on the pause screen) |
 | `tool/cut_player_sheet.py`, `tool/shrink_art.py` | Cut the Baby poses out of the user's sheet; make small shipped copies of the user's pictures in `needs/` |
 | `tool/make_art.py` | Draws the stand-in art and processes the pictures in `needs/` |
 
@@ -148,6 +156,11 @@ coins, each player picks a character (the user will draw them later).
 - Holding steers (`SteeringInput`): a resting finger goes to its half of the
   screen, a sliding one works like a joystick. Both go on until it lifts; the
   finger does not set a place on the slope. Asked for by the user on 2026-12-17.
+- Steering must feel immediate. On 2026-12-18 the user felt a delay; it came
+  from `steerHoldDelay` (0.12 s, now 0.04) and soft smoothing
+  (`steerResponsiveness` 9 -> 15, `snowGrip` 22 -> 32). Do not raise these
+  again without trying it on a phone. `GameSettings.steering` (0.7 to 1.4)
+  scales the sideways speed and the joystick radius.
 - Double tap jumps. It is detected from the drag callbacks on purpose: a tap
   recognizer would delay steering.
 - The snow beside the slope rises like a half-pipe (`Course.bankHeight`);
@@ -164,6 +177,16 @@ coins, each player picks a character (the user will draw them later).
   (`Art.bowl`), so that every creature sits right. Wings and engine stick out.
 - All art except creatures, sleds and the backdrop layers is trimmed to its visible pixels at
   load time, so margins in the files do not matter. Widths are set in code.
+- Art used by only some stages is in an `ArtGroup` (`Art._hillsOnly` for
+  stages 1 and 2, `Art._cityOnly` for stage 3). Only the group of the stage
+  on screen is in memory; `_useStageArt` loads it when the stage changes and
+  TAP TO PLAY waits for it. Art that is not loaded draws nothing (and is
+  listed in `GameSprites.missing`), so a wrong list shows as a missing
+  picture, not a crash. When adding art to a stage, put it in the right
+  list and run the "every stage finds all its art" tests. Tests load all
+  groups (`everything: true`).
+- Stage 3 buildings with the same picture one after another are drawn in
+  one call (`FogPainter.flush`). Flush before changing the canvas.
 - Jumping moves only the drawn body. The component stays on the ground.
 - `update` runs in steps of at most 1/60 s so physics stay the same at any frame rate.
 - `PositionComponent` already has `distance()`, so racers use `travelled`.
@@ -187,7 +210,7 @@ Emulator: `Medium_Phone_API_36.1` (wake the screen before taking screenshots).
 The user's laptop is slow: do not start the emulator unless asked.
 Ask before installing on the user's connected phone.
 
-## Status (2026-12-16)
+## Status (2026-12-18)
 
 Done: everything in the game loop above, saving, splash, icons, release APK
 (signed with the debug key). The new camera, track and physics were
@@ -207,7 +230,30 @@ on a phone. A frame takes about twice as long to prepare as in stage 1, so watch
 the frame rate. All 16 pictures in `stage3/` are the user's art, made from
 `needs/stage3/` by `tool/cut_stage3.py` (it holds a second version of most).
 
+Done on 2026-12-18 (tests only, not yet on a phone): quicker steering,
+settings screen with steering speed, per-stage art loading (about 20 MB less
+in memory; all art together is about 65 MB unpacked), old rooms cleared,
+`grow_surfers_game.dart` split into three files, cheaper stage 3 drawing
+(fewer draw calls, fewer far snow rows). The new database rules
+(`database.rules.json`) must be deployed for room creation to work.
+
 Next or open:
+
+- **Sound and vibration** (the biggest gap in game feel). Short sounds for
+  launch, hits, landings, crystals/boost, coins, countdown and win/lose, plus
+  music on the menu and in the race. Small vibrations (`HapticFeedback`) on
+  hits, hard landings and boosts. Add on/off switches for sound, music and
+  vibration to `GameSettings` and the settings screen. Sounds must be
+  original or properly licensed; keep files small (ogg/m4a). Flame has
+  `flame_audio`; check that its version works with Flame 1.35.1 and
+  Flutter 3.35.4.
+- **Tutorial for the first race.** Today only "Double tap to jump" is shown.
+  Teach in the first run, step by step, with short hints that wait for the
+  player: pull back the slingshot, hold left or right half to steer (or
+  slide the finger), double tap to jump, crystals and ramps give speed. Save
+  that it was done, so it is shown once. Also consider letting the first
+  race be easy to win, because losing the first runs on purpose may make new
+  players quit.
 
 - Name decided: "Grow Surfers". It is close to "Subway Surfers"; trademarks
   have not been checked. The character is still called Skritch.

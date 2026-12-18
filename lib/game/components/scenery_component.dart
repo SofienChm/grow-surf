@@ -216,12 +216,30 @@ class SceneryComponent extends Component
     return _PropKind.rock;
   }
 
+  /// How many props stand before [distance].
+  int _countBefore(double distance) {
+    var low = 0, high = _props.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (_props[middle].distance < distance) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
+  }
+
   /// Draws the props with a depth from [from] up to [to].
   void _renderSlice(Canvas canvas, double from, double to) {
     final view = game.perspective;
     final theme = view.theme;
     if (from >= theme.sceneryDepth) return;
-    for (final prop in _props.reversed) {
+    // The props are sorted by distance, so each slice starts at its own
+    // instead of passing all the further ones (stage 3 has hundreds).
+    final start = _countBefore(game.player.travelled + to);
+    for (var i = start - 1; i >= 0; i--) {
+      final prop = _props[i];
       // Long buildings stay until their far end has passed.
       final depth = math.max(
         prop.distance - game.player.travelled,
@@ -265,6 +283,8 @@ class SceneryComponent extends Component
           1;
       if (ground.dy - height * 1.3 > crest) continue; // Behind a hill.
       if (ground.dy - height > view.height + 40) continue; // Below us.
+      // Boxes that wait must be drawn before the canvas moves.
+      game.fogPainter.flush(canvas);
       final opacity = math.min(fade, 1.0);
       _paint.color = Color.fromRGBO(255, 255, 255, opacity);
       final fogAmount = theme.fogCoversThings ? theme.fogAt(depth) : 0.0;
@@ -291,7 +311,8 @@ class SceneryComponent extends Component
       if (prop.mirrored) canvas.scale(-1, 1);
       final target = Rect.fromLTWH(-width / 2, -height, width, height);
       final sprite = game.sprites.variant(prop.kind.art, prop.variant);
-      if (theme.fogCoversThings) {
+      // Without fog a plain picture is cheaper than the fog mesh.
+      if (theme.fogCoversThings && fogAmount > 0.004) {
         game.fogPainter.draw(
           canvas,
           sprite,
@@ -305,6 +326,9 @@ class SceneryComponent extends Component
         }
       } else {
         sprite.renderRect(canvas, target, overridePaint: _paint);
+        if (prop.kind == _PropKind.station) {
+          _renderSign(canvas, target, opacity);
+        }
       }
       if (prop.kind == _PropKind.windmill) {
         canvas.translate(0, -height * 0.97);
@@ -318,6 +342,7 @@ class SceneryComponent extends Component
       }
       canvas.restore();
     }
+    game.fogPainter.flush(canvas);
   }
 }
 

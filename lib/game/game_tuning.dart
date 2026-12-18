@@ -136,7 +136,7 @@ abstract final class GameTuning {
 
   /// The rival drives faster, because the way leads down all the time, but
   /// never so fast that a full upgrade cannot beat it.
-  static const double cityRivalExtraKmh = 7;
+  static const double cityRivalExtraKmh = 8;
   static const double cityRivalExtraPerWin = 3;
   static const double cityRivalMaxKmh = 106;
 
@@ -190,20 +190,22 @@ abstract final class GameTuning {
   /// wide.
   static const double steerSpeed = 2.6;
 
-  /// A resting finger steers after this many seconds, so that the double tap
-  /// for a jump does not.
-  static const double steerHoldDelay = 0.12;
+  /// A resting finger steers after this many seconds, so that a tap of the
+  /// double tap for a jump hardly does. Short: every bit of it is felt as
+  /// delay (it was 0.12 until 2026-12-18, which felt slow).
+  static const double steerHoldDelay = 0.04;
 
   /// A finger that slides: pixels until it steers, and until it steers fully.
-  static const double steerDeadZone = 8;
-  static const double steerRadius = 40;
+  static const double steerDeadZone = 5;
+  static const double steerRadius = 36;
 
   /// How eagerly the sled heads for the place it is steered to. Also sets how
-  /// softly steering starts and stops.
-  static const double steerResponsiveness = 9;
+  /// softly steering starts and stops, and how far it slides on after the
+  /// finger lifts (about steerSpeed / this, in lateral units).
+  static const double steerResponsiveness = 15;
 
   /// How fast it can change direction. Low means sliding.
-  static const double snowGrip = 22;
+  static const double snowGrip = 32;
   static const double iceGrip = 4;
 
   /// How strongly turns push the player towards the outside.

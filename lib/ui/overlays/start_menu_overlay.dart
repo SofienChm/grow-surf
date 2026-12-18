@@ -38,7 +38,16 @@ class StartMenuOverlay extends StatelessWidget {
 
   Widget _menu(PlayerProfile profile) => Column(
     children: [
-      GamePill(child: CoinLabel(profile.coins, size: 22)),
+      Stack(
+        alignment: Alignment.center,
+        children: [
+          GamePill(child: CoinLabel(profile.coins, size: 22)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _SettingsButton(onTap: game.openSettings),
+          ),
+        ],
+      ),
       const SizedBox(height: 6),
       FittedBox(
         fit: BoxFit.scaleDown,
@@ -128,6 +137,33 @@ class StartMenuOverlay extends StatelessWidget {
           ),
           GameText('Rival ${game.rivalSpeedKmh.round()} km/h', size: 18),
         ],
+      ),
+    ),
+  );
+}
+
+/// A round gear button that opens the settings.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Settings',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: GameStyle.slate,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2.5),
+        ),
+        child: const Icon(Icons.settings_rounded, color: Colors.white),
       ),
     ),
   );

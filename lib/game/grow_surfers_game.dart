@@ -14,6 +14,7 @@ import '../models/run_stats.dart';
 import '../services/ad_reward_service.dart';
 import '../services/friends_service.dart';
 import '../services/progression_service.dart';
+import '../services/settings_service.dart';
 import 'components/bot_component.dart';
 import 'components/fog_painter.dart';
 import 'components/player_component.dart';
@@ -29,6 +30,9 @@ import 'perspective.dart';
 import 'steering_input.dart';
 import 'track_manager.dart';
 
+part 'friends_race.dart';
+part 'touch_controls.dart';
+
 /// home -> aiming -> running (<-> paused) -> finished -> home
 enum GamePhase { home, aiming, running, paused, finished }
 
@@ -41,19 +45,30 @@ abstract final class GameOverlays {
   static const String gameOver = 'gameOver';
   static const String friendsMenu = 'friendsMenu';
   static const String friendsResults = 'friendsResults';
+  static const String settings = 'settings';
 }
 
+/// The game: phases, the race loop, the stages and the overlays.
+///
+/// The race with friends is in `friends_race.dart`, the touches in
+/// `touch_controls.dart`. Both are parts of this library, so they can use its
+/// private members.
 class GrowSurfersGame extends FlameGame with DragCallbacks {
   GrowSurfersGame({
     required this.progression,
     required this.ads,
     FriendsService? friends,
+    GameSettings? settings,
     math.Random? random,
   }) : friends = friends ?? FirebaseFriendsService(),
+       settings = settings ?? GameSettings(),
        track = TrackManager(random: random);
 
   final ProgressionService progression;
   final AdRewardService ads;
+
+  /// The player's choices, like how fast steering is.
+  final GameSettings settings;
 
   /// Rooms and live positions for races with friends.
   final FriendsService friends;
@@ -84,6 +99,9 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   final ValueNotifier<RunStats> _stats = ValueNotifier(
     RunStats(raceLength: RaceStage.slope.raceLength),
   );
+
+  late final _FriendsRace _withFriends = _FriendsRace(this);
+  late final _TouchControls _touch = _TouchControls(this);
 
   /// What the UI listens to.
   ValueListenable<RunStats> get stats => _stats;
@@ -117,48 +135,19 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       _isCity ? GameTuning.cityAirCoinsPerSecond : GameTuning.airCoinsPerSecond;
 
   /// The race with friends, or null while playing the stages.
-  ValueListenable<FriendsMatch?> get match => _match;
-  final ValueNotifier<FriendsMatch?> _match = ValueNotifier(null);
-
-  /// The stage to go back to after races with friends.
-  RaceStage _soloStage = RaceStage.slope;
-
-  /// Seconds since the launch, and when each racer reached the finish.
-  double _raceTime = 0;
-  final Map<RacerComponent, double> _finishTimes = {};
-  bool _matchOver = false;
-
-  /// Room races: the race last taken part in, whether GO has passed, a
-  /// slingshot shot released before GO, and the time since the last ping.
-  String? _roomCode;
-  int? _roomRace;
-  bool _go = false;
-  ({double power, double aim})? _heldShot;
-  double _sincePing = 0;
-  bool _sentFinish = false;
+  ValueListenable<FriendsMatch?> get match => _withFriends.match;
 
   /// Seconds until GO in a room race; 0 from GO on.
-  ValueListenable<int> get countdown => _countdown;
-  final ValueNotifier<int> _countdown = ValueNotifier(0);
-
-  bool get _isOnline => _match.value?.isOnline ?? false;
+  ValueListenable<int> get countdown => _withFriends.countdown;
 
   /// The abilities in the current race: bought ones in the stages, the same
   /// for everyone with friends.
-  PlayerProfile get racingProfile => _match.value == null
-      ? progression.profile.value
-      : FriendsMatch.equalPower;
+  PlayerProfile get racingProfile =>
+      _withFriends.isOn ? FriendsMatch.equalPower : progression.profile.value;
 
   /// Where the slingshot of [racer] stands, or null if it has none.
-  double? startLateralOf(RacerComponent racer) {
-    final match = _match.value;
-    if (match == null) return racer == player ? 0 : null;
-    final place = match.racers.indexWhere((one) => one == racer.matchRacer);
-    return place < 0 ? null : _startLateral(match, place);
-  }
-
-  static double _startLateral(FriendsMatch match, int place) =>
-      (place - (match.racers.length - 1) / 2) * GameTuning.startSpacing;
+  double? startLateralOf(RacerComponent racer) =>
+      _withFriends.startLateralOf(racer);
 
   /// What the last finished run paid.
   RunReward? get lastReward => _lastReward;
@@ -172,21 +161,20 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   /// In a room the others start at GO, also if the player is still aiming.
   bool get isRaceOn =>
       isRunning ||
-      _phase == GamePhase.aiming && _isOnline && _go ||
-      _phase == GamePhase.finished && _match.value != null && !_matchOver;
+      _phase == GamePhase.aiming &&
+          _withFriends.isOnline &&
+          _withFriends.isGo ||
+      _phase == GamePhase.finished && _withFriends.isOn && !_withFriends.isOver;
   bool get isHeldInSlingshot =>
       _phase == GamePhase.home || _phase == GamePhase.aiming;
 
-  final SteeringInput _steering = SteeringInput();
-
   double _sinceHudUpdate = 0;
 
-  // Double tap detection. Done by hand because a separate tap recognizer would
-  // make steering wait until it knows that a touch is not a tap.
+  /// Seconds the game has run. Used to tell taps apart.
   double _clock = 0;
-  double _touchStart = 0;
-  double _touchMoved = 0;
-  double? _lastTap;
+
+  /// TAP TO PLAY was pressed while the art of the stage was still loading.
+  bool _launchWhenReady = false;
 
   @override
   void onGameResize(Vector2 size) {
@@ -199,7 +187,11 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     // World coordinates equal screen pixels; Perspective does the projection.
     // Flame's own camera only rolls and shakes the finished picture.
     camera.viewfinder.anchor = Anchor.center;
-    await Future.wait([progression.load(), sprites.load(images)]);
+    await Future.wait([
+      progression.load(),
+      settings.load(),
+      sprites.load(images, stage: _stage.value),
+    ]);
     await world.addAll([
       _background,
       scenery,
@@ -214,19 +206,19 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       SnowfallComponent(),
     ]);
     _resetTrack();
-    friends.room.addListener(_onRoomChanged);
+    friends.room.addListener(_withFriends.onRoomChanged);
   }
 
   @override
   void onRemove() {
-    friends.room.removeListener(_onRoomChanged);
+    friends.room.removeListener(_withFriends.onRoomChanged);
     super.onRemove();
   }
 
   @override
   void update(double dt) {
     final time = math.min(dt, GameTuning.maxFrameTime);
-    if (_isOnline) _followServerClock(time);
+    if (_withFriends.isOnline) _withFriends.followServerClock(time);
     // The small tolerance avoids an extra step from rounding at 60 fps.
     _clock += time;
     final steps = math.max(1, (time / GameTuning.maxStep - 0.01).ceil());
@@ -253,32 +245,15 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       );
   }
 
-  /// Counts down to GO and keeps the race time equal on every phone, also
-  /// after the app was in the background.
-  void _followServerClock(double frameTime) {
-    final startAt = _match.value!.startAt!;
-    final seconds = (friends.serverNow - startAt) / 1000;
-    if (!_go) {
-      _countdown.value = math.max(0, -seconds).ceil();
-      if (seconds < 0 || _phase != GamePhase.aiming) return;
-      _go = true;
-      final shot = _heldShot;
-      if (shot != null) _fire(shot.power, shot.aim);
-    }
-    // The steps of this frame add [frameTime] again.
-    _raceTime = seconds - frameTime;
-  }
-
   void _advanceRace(double dt) {
-    _steering.update(dt);
-    player.heldDirection = _steering.direction;
+    _touch.steer(dt);
     if (isRunning) player.advance(dt);
     for (final bot in bots) {
       if (bot.inRace) bot.advance(dt);
     }
     track.advance();
-    if (_match.value != null) {
-      _advanceMatch(dt);
+    if (_withFriends.isOn) {
+      _withFriends.advance(dt);
       return;
     }
 
@@ -291,85 +266,6 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _sinceHudUpdate += dt;
     if (_sinceHudUpdate >= GameTuning.hudInterval) _publishStats();
   }
-
-  /// Notes who arrives. The race ends when everyone is there, or some time
-  /// after the first one.
-  void _advanceMatch(double dt) {
-    _raceTime += dt;
-    // Who gave up is not waited for.
-    final racers = [
-      player,
-      ...bots.where((bot) => bot.inRace && !bot.hasLeft),
-    ];
-    for (final racer in racers) {
-      if (_finishTimes.containsKey(racer)) continue;
-      if (racer is BotComponent && racer.isRemote) {
-        // Measured on the friend's phone.
-        if (racer.remoteFinishTime case final time?) {
-          _finishTimes[racer] = time;
-        }
-        continue;
-      }
-      final past = racer.travelled - raceLength;
-      if (past < 0) continue;
-      // The moment at the line, not at the end of this step.
-      final speed = racer.speedKmh * GameTuning.worldSpeedPerKmh;
-      _finishTimes[racer] = _raceTime - math.min(past / speed, dt);
-    }
-    if (_finishTimes.isNotEmpty) {
-      final first = _finishTimes.values.reduce(math.min);
-      _matchOver =
-          racers.every(_finishTimes.containsKey) ||
-          _raceTime >= first + GameTuning.finishWait;
-    }
-    if (_isOnline) _sendPosition(dt);
-    final waiting = isRunning || _phase == GamePhase.aiming;
-    if (waiting && (_matchOver || _finishTimes.containsKey(player))) {
-      _steering.clear();
-      overlays.remove(GameOverlays.pause);
-      _phase = GamePhase.finished;
-      _publishStats();
-      _showOnly(GameOverlays.friendsResults);
-      return;
-    }
-    _sinceHudUpdate += dt;
-    if (_matchOver || _sinceHudUpdate >= GameTuning.hudInterval) {
-      _publishStats();
-    }
-  }
-
-  /// Tells the others where the player is, and the finish time once known.
-  void _sendPosition(double dt) {
-    if (_sentFinish) return;
-    final finish = _finishTimes[player];
-    _sincePing += dt;
-    if (finish == null && _sincePing < GameTuning.pingInterval) return;
-    _sincePing = 0;
-    _sentFinish = finish != null;
-    friends.sendPing(
-      RacerPing(
-        travelled: player.travelled,
-        lateral: player.lateral,
-        height: player.jumpHeight,
-        speedKmh: isRunning ? player.speedKmh : 0,
-        finishTime: finish,
-      ),
-    );
-  }
-
-  /// Everyone in the race with friends, the leader first.
-  List<RacerStanding> _standings() => [
-    for (final racer in [player, ...bots])
-      if (racer.matchRacer case final who?)
-        if (racer == player || racer.inRace)
-          RacerStanding(
-            racer: who,
-            distance: racer.travelled,
-            isPlayer: racer == player,
-            finishTime: _finishTimes[racer],
-            hasLeft: racer is BotComponent && racer.hasLeft,
-          ),
-  ]..sort(RacerStanding.compare);
 
   void _publishStats([RunOutcome outcome = RunOutcome.inProgress]) {
     _sinceHudUpdate = 0;
@@ -384,8 +280,8 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       airCoins: (player.totalAirTime * _airCoinsPerSecond).floor(),
       isFlying: player.currentAirTime >= GameTuning.airTimeFrom,
       outcome: outcome,
-      standings: _standings(),
-      isOver: _matchOver,
+      standings: _withFriends.standings(),
+      isOver: _withFriends.isOver,
     );
   }
 
@@ -396,176 +292,78 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _showOnly(GameOverlays.startMenu);
   }
 
+  // ----------------------------------------------------- Race with friends
+
   /// Opens the menu for races with friends, also after such a race.
-  void openFriends() {
-    if (_phase != GamePhase.home && _match.value == null) return;
-    final before = _match.value;
-    if (before == null) _soloStage = _stage.value;
-    _phase = GamePhase.home;
-    final room = friends.room.value;
-    final myId = friends.myId;
-    if (room != null && myId != null) {
-      _showRoom(room, myId);
-    } else {
-      _setMatch(
-        stage: before?.stage ?? RaceStage.slope,
-        look: before?.player.look ?? RacerLook.blue,
-      );
-    }
-    _showOnly(GameOverlays.friendsMenu);
-  }
-
-  /// The people in the room on their slingshots, behind the waiting room.
-  void _showRoom(FriendsRoom room, String myId) {
-    _match.value = FriendsMatch.preview(room, myId);
-    _stage.value = room.stage;
-    _resetTrack();
-  }
-
-  /// Follows the room: who is in it, and the start of a race.
-  void _onRoomChanged() {
-    final room = friends.room.value;
-    final myId = friends.myId;
-    final inFriends = _match.value != null;
-    if (room == null || myId == null) {
-      _roomCode = null;
-      // Left the room, or it was closed: back to the menu with the bots.
-      if (inFriends && _match.value!.racers.any((one) => one.id != null)) {
-        if (_phase == GamePhase.paused) resumeEngine();
-        _phase = GamePhase.home;
-        _match.value = null;
-        _stage.value = _soloStage;
-        openFriends();
-      }
-      return;
-    }
-    final race = room.race;
-    if (room.code != _roomCode) {
-      // A race that was on before joining is not ours.
-      _roomCode = room.code;
-      _roomRace = race?.startAt;
-    }
-    if (race != null &&
-        race.startAt != _roomRace &&
-        race.racers.any((one) => one.id == myId)) {
-      _startRoomRace(race, myId);
-      return;
-    }
-    if (inFriends && _phase == GamePhase.home && !_isOnline) {
-      _showRoom(room, myId);
-    }
-  }
-
-  void _startRoomRace(RoomRace race, String myId) {
-    _roomRace = race.startAt;
-    if (_match.value == null) _soloStage = _stage.value;
-    if (_phase == GamePhase.paused) resumeEngine();
-    _match.value = FriendsMatch.fromRace(race, myId);
-    _stage.value = race.stage;
-    _phase = GamePhase.home;
-    prepareLaunch();
-  }
+  void openFriends() => _withFriends.open();
 
   /// Host only: everyone in the room goes to the start.
   Future<void> startRoomRace() => friends.startRace(track.newSeed());
 
   /// All stages are open here. What was won in the stages does not matter.
-  void changeMatch({RaceStage? stage, RacerLook? look}) {
-    final match = _match.value;
-    if (match == null || _phase != GamePhase.home) return;
-    _setMatch(
-      stage: stage ?? match.stage,
-      look: look ?? match.player.look,
-      seed: match.seed,
-    );
-  }
-
-  void _setMatch({
-    required RaceStage stage,
-    required RacerLook look,
-    int? seed,
-  }) {
-    _match.value = FriendsMatch.withBots(
-      stage: stage,
-      seed: seed ?? track.newSeed(),
-      look: look,
-    );
-    _stage.value = stage;
-    _resetTrack();
-  }
+  void changeMatch({RaceStage? stage, RacerLook? look}) =>
+      _withFriends.change(stage: stage, look: look);
 
   /// Back to the stages.
-  void closeFriends() {
-    if (_match.value == null) return;
-    if (friends.room.value != null) friends.leaveRoom();
-    _match.value = null;
-    _stage.value = _soloStage;
-    goHome();
-  }
+  void closeFriends() => _withFriends.close();
 
   /// Another race with the same friends on a new track.
-  void playAgain() {
-    if (_match.value == null || _phase != GamePhase.finished) return;
-    if (_isOnline) {
-      backToRoom();
-      return;
-    }
-    openFriends();
-    prepareLaunch();
-  }
+  void playAgain() => _withFriends.playAgain();
 
   /// From a room race back to the waiting room. The others may still race.
-  void backToRoom() {
-    if (!_isOnline) return;
-    if (_phase == GamePhase.running || _phase == GamePhase.aiming) {
-      friends.sendPing(
-        RacerPing(
-          travelled: player.travelled,
-          lateral: player.lateral,
-          height: 0,
-          speedKmh: 0,
-          hasLeft: true,
-        ),
-      );
-    }
-    _phase = GamePhase.home;
-    openFriends();
-  }
+  void backToRoom() => _withFriends.backToRoom();
+
+  /// Gives up a race with friends.
+  void leaveMatch() => _withFriends.leave();
+
+  // ---------------------------------------------------------- Stages, race
 
   /// Changes the stage, with its own progress, and shows it behind the menu.
   void selectStage(RaceStage stage) {
     if (_phase != GamePhase.home || stage == _stage.value) return;
-    if (_match.value != null) return;
+    if (_withFriends.isOn) return;
     if (!progression.isUnlocked(stage)) return;
     _stage.value = stage;
     progression.selectStage(stage);
     _resetTrack();
   }
 
-  /// Leaves the menu so that the player can pull the slingshot back.
+  /// Leaves the menu so that the player can pull the slingshot back. Waits
+  /// for the art of the stage if it is still loading.
   void prepareLaunch() {
     if (_phase != GamePhase.home) return;
-    // A room waits for the host to start.
-    if (_match.value?.racers.any((one) => one.id != null) ?? false) {
-      if (!_isOnline) return;
+    if (!_withFriends.mayLaunch) return;
+    if (!sprites.isReady(_stage.value)) {
+      _launchWhenReady = true;
+      return;
     }
+    _launchWhenReady = false;
     _resetTrack();
     _phase = GamePhase.aiming;
     _showOnly(GameOverlays.launch);
   }
 
+  /// Loads the art of the stage on screen and frees that of the others.
+  void _useStageArt() {
+    final stage = _stage.value;
+    if (sprites.isReady(stage)) {
+      sprites.useStage(stage);
+      return;
+    }
+    sprites.useStage(stage).then((_) {
+      fogPainter.forgetPictures();
+      if (stage != _stage.value) return;
+      // Things placed while the pictures were missing had no size yet.
+      if (_phase == GamePhase.home) _resetTrack();
+      if (_launchWhenReady) prepareLaunch();
+    });
+  }
+
   void _resetTrack() {
-    _lastTap = null;
-    _steering.clear();
-    _raceTime = 0;
-    _finishTimes.clear();
-    _matchOver = false;
-    _go = false;
-    _heldShot = null;
-    _sincePing = 0;
-    _sentFinish = false;
-    _countdown.value = 0;
-    final match = _match.value;
+    _touch.clear();
+    _withFriends.resetRace();
+    _useStageArt();
+    final match = _withFriends.match.value;
     if (match == null) {
       player
         ..matchRacer = null
@@ -577,9 +375,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       track.reset(stage: _stage.value);
       perspective.snapToStart();
     } else {
-      _placeRacers(match);
-      track.reset(stage: match.stage, seed: match.seed, hasCoins: false);
-      perspective.snapToStart(close: GameTuning.friendsStartClose);
+      _withFriends.placeRacers(match);
     }
     _background.reset();
     scenery.reset();
@@ -593,30 +389,6 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _launchPower.value = 0;
   }
 
-  void _placeRacers(FriendsMatch match) {
-    player
-      ..matchRacer = match.player
-      ..reset(lateral: _startLateral(match, match.playerIndex));
-    final extraKmh = switch (match.stage) {
-      RaceStage.slope => GameTuning.standInSlopeKmh,
-      RaceStage.street => GameTuning.standInStreetKmh,
-      RaceStage.city => GameTuning.standInCityKmh,
-    };
-    var next = 0;
-    for (final (place, racer) in match.racers.indexed) {
-      if (place == match.playerIndex) continue;
-      bots[next].join(
-        racer,
-        lateral: _startLateral(match, place),
-        extraKmh: racer.id == null ? extraKmh[next] : 0,
-      );
-      next++;
-    }
-    for (final bot in bots.skip(next)) {
-      bot.leave();
-    }
-  }
-
   void _launch() {
     final power = _launchPower.value;
     if (power < GameTuning.minLaunchPower) {
@@ -624,22 +396,13 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       return;
     }
     final aim = -player.pull.x / _maxPull;
-    if (_isOnline && !_go) {
-      // Flies at GO. Until then the pull can still be changed.
-      _heldShot = (power: power, aim: aim);
-      return;
-    }
+    if (_withFriends.holdShot(power, aim)) return;
     _fire(power, aim);
   }
 
   void _fire(double power, double aim) {
-    _heldShot = null;
     player.launch(power: power, aim: aim);
-    if (_match.value != null) {
-      for (final bot in bots.where((bot) => bot.inRace && !bot.isRemote)) {
-        bot.launch();
-      }
-    }
+    if (_withFriends.isOn) _withFriends.onFired();
     _phase = GamePhase.running;
     _publishStats();
     _showOnly(GameOverlays.hud);
@@ -660,8 +423,8 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   /// With friends nobody can stop the race; this only offers to leave it.
   void pauseRace() {
     if (!isRunning) return;
-    _steering.clear();
-    if (_match.value != null) {
+    _touch.clear();
+    if (_withFriends.isOn) {
       overlays.add(GameOverlays.pause);
       return;
     }
@@ -671,20 +434,11 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   }
 
   void resumeRace() {
-    if (_match.value != null) overlays.remove(GameOverlays.pause);
+    if (_withFriends.isOn) overlays.remove(GameOverlays.pause);
     if (_phase != GamePhase.paused) return;
     _phase = GamePhase.running;
     overlays.remove(GameOverlays.pause);
     resumeEngine();
-  }
-
-  /// Gives up a race with friends.
-  void leaveMatch() {
-    if (_isOnline) {
-      backToRoom();
-    } else if (isRunning) {
-      openFriends();
-    }
   }
 
   /// Ends a paused race early. It counts as lost but still pays.
@@ -701,59 +455,37 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _showOnly(GameOverlays.gameOver);
   }
 
-  /// Flame reports every touch as a drag, also one that does not move.
+  /// Settings open on top of the menu or the pause screen.
+  void openSettings() {
+    if (isRunning && !_withFriends.isOn) return; // Pause first.
+    overlays.add(GameOverlays.settings);
+  }
+
+  void closeSettings() => overlays.remove(GameOverlays.settings);
+
+  // --------------------------------------------------------------- Touches
+
   @override
   void onDragStart(DragStartEvent event) {
     super.onDragStart(event);
-    final lastTap = _lastTap;
-    _lastTap = null;
-    _touchStart = _clock;
-    _touchMoved = 0;
-    if (isRunning) {
-      _steering.press(
-        event.pointerId,
-        onRightHalf: event.canvasPosition.x > perspective.width / 2,
-      );
-    }
-    if (!isRunning || lastTap == null) return;
-    if (_clock - lastTap <= GameTuning.doubleTapPause) {
-      player.hop();
-      _touchMoved = double.infinity; // A third tap starts a new pair.
-    }
+    _touch.start(event);
   }
 
   @override
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
-    final delta = event.canvasDelta;
-    _touchMoved += delta.length;
-    if (isRunning) {
-      _steering.move(event.pointerId, delta.x);
-    } else if (_phase == GamePhase.aiming) {
-      final pull = player.pull;
-      pull.setValues(
-        (pull.x + delta.x).clamp(-_maxPull, _maxPull),
-        (pull.y + delta.y).clamp(0, _maxPull),
-      );
-      _launchPower.value = math.min(pull.y / _maxPull, 1);
-    }
+    _touch.move(event);
   }
 
   @override
   void onDragEnd(DragEndEvent event) {
     super.onDragEnd(event);
-    _steering.release(event.pointerId);
-    final wasTap =
-        _touchMoved < GameTuning.tapSlop &&
-        _clock - _touchStart <= GameTuning.tapTime;
-    if (isRunning && wasTap) _lastTap = _clock;
-    if (_phase == GamePhase.aiming) _launch();
+    _touch.end(event);
   }
 
   @override
   void onDragCancel(DragCancelEvent event) {
-    // Flame turns a cancel into an end, so drop the pull first.
-    if (_phase == GamePhase.aiming) _cancelPull();
+    _touch.cancel();
     super.onDragCancel(event);
   }
 
@@ -761,7 +493,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   void lifecycleStateChange(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      if (_match.value == null) pauseRace();
+      if (!_withFriends.isOn) pauseRace();
     }
     super.lifecycleStateChange(state);
   }

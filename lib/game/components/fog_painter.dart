@@ -29,7 +29,13 @@ class FogPainter {
   /// evenly inside each triangle: with few cells straight lines get wavy.
   static const int _cells = 8;
   static const int _rows = 6;
-  static const int _maxPoints = (_cells + 1) * (_rows + 1) + 8;
+  static const int _boxPoints = (_cells + 1) * (_rows + 1) + 8;
+  static const int _boxCorners = (_cells * _rows + 2) * 6;
+
+  /// Boxes with the same picture one after another are drawn in one call,
+  /// up to this many. About half the boxes of stage 3 follow one like them.
+  static const int _batch = 24;
+  static const int _maxPoints = _boxPoints * _batch;
 
   /// The side of a box that faces the way, and the side that faces the
   /// viewer, are darkened by these shares. The light comes from the left.
@@ -47,9 +53,34 @@ class FogPainter {
   final Float32List _points = Float32List(_maxPoints * 2);
   final Float32List _texture = Float32List(_maxPoints * 2);
   final Int32List _colors = Int32List(_maxPoints);
-  final Uint16List _indices = Uint16List((_cells * _rows + 2) * 6);
+  final Uint16List _indices = Uint16List(_boxCorners * _batch);
   int _count = 0;
   int _corners = 0;
+
+  /// Boxes waiting to be drawn, all with this picture and opacity.
+  Image? _pendingImage;
+  double _pendingOpacity = 1;
+
+  /// Draws the boxes that wait. Call it before changing the canvas
+  /// (translate, clip) or drawing anything else, and when done.
+  void flush(Canvas canvas) {
+    final image = _pendingImage;
+    if (image == null) return;
+    _pendingImage = null;
+    _flush(canvas, image, _pendingOpacity);
+  }
+
+  /// Lets go of the pictures, so that their memory can be freed when the art
+  /// of another stage is shown.
+  void forgetPictures() {
+    _pendingImage = null;
+    _count = 0;
+    _corners = 0;
+    for (final paint in _paints.values) {
+      (paint.shader as ImageShader?)?.dispose();
+    }
+    _paints.clear();
+  }
 
   Paint _paintFor(Image image, double opacity) =>
       (_paints[image] ??= Paint()
@@ -71,9 +102,14 @@ class FogPainter {
   }
 
   void _quad(int a, int b, int c, int d) {
-    for (final corner in [a, b, c, a, c, d]) {
-      _indices[_corners++] = corner;
-    }
+    // No list here: this runs thousands of times a frame in stage 3.
+    _indices[_corners] = a;
+    _indices[_corners + 1] = b;
+    _indices[_corners + 2] = c;
+    _indices[_corners + 3] = a;
+    _indices[_corners + 4] = c;
+    _indices[_corners + 5] = d;
+    _corners += 6;
   }
 
   void _flush(Canvas canvas, Image image, double opacity) {
@@ -108,6 +144,7 @@ class FogPainter {
     required double fogAmount,
     double opacity = 1,
   }) {
+    flush(canvas); // Normally done by the caller already.
     final src = sprite.src;
     // Half a pixel less, so that the edge does not smear.
     final from = src.deflate(0.5);
@@ -132,6 +169,13 @@ class FogPainter {
     required double inner,
     double opacity = 1,
   }) {
+    final pending = _pendingImage;
+    if (pending != null &&
+        (!identical(pending, sprite.image) ||
+            _pendingOpacity != opacity ||
+            _count + _boxPoints > _maxPoints)) {
+      flush(canvas);
+    }
     final far = near + box.length;
     final focal = view.focal;
     final closest = math.max(GameTuning.despawnDepth + 1, -focal * 0.75);
@@ -237,6 +281,8 @@ class FogPainter {
       _point(xs[2], nearTop, u, v, color);
       _quad(first, first + 1, first + 2, first + 3);
     }
-    _flush(canvas, sprite.image, opacity);
+    // Drawn with the next ones that look alike, see [flush].
+    _pendingImage = sprite.image;
+    _pendingOpacity = opacity;
   }
 }

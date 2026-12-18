@@ -2,8 +2,10 @@ import 'dart:ui';
 
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/evolution_stage.dart';
+import '../models/race_stage.dart';
 
 /// Paths of all game art, relative to `assets/images/`.
 /// See ART_GUIDE.md for what each file should look like.
@@ -150,6 +152,52 @@ abstract final class Art {
     buriedCar: [Color(0xFF2F6FD6), Color(0xFFF2B92E), Color(0xFF3E9C86)],
   };
 
+  /// Art that only stages 1 and 2 use. Everything not listed here or in
+  /// [_cityOnly] is used everywhere. Check `game_test.dart` ("every stage
+  /// finds all its art") after adding art to a stage.
+  static const List<String> _hillsOnly = [
+    farLayer,
+    midLayer,
+    pineLights,
+    rockSnowy,
+    cliff,
+    house,
+    cottage,
+    tower,
+    windmillMast,
+    windmillBlades,
+    lighthouse,
+    igloo,
+    iceSpikes,
+    giftRed,
+    giftGreen,
+    signpost,
+    rock,
+    log,
+    stump,
+    car,
+  ];
+
+  /// Art that only stage 3 uses.
+  static const List<String> _cityOnly = [
+    cityMountains,
+    citySkyline,
+    facadeGlass,
+    facadeBrick,
+    facadePink,
+    facadeShop,
+    houseStation,
+    houseBlue,
+    houseTeal,
+    roundTree,
+    snowRock,
+    buriedCar,
+    bus,
+    iceWall,
+    streetLamp,
+    overpass,
+  ];
+
   /// Where the bowl is in every sled picture, as fractions of the canvas.
   /// Wings, nose and engine stick out of it.
   static const Rect bowl = Rect.fromLTRB(0.099, 0.193, 0.901, 0.807);
@@ -175,12 +223,96 @@ enum Pose {
   final Offset tip;
 }
 
-/// Loads all art once and hands out sprites by path.
+/// The art that only some stages use. Only the group of the stage on screen
+/// is kept in memory.
+enum ArtGroup {
+  hills(Art._hillsOnly),
+  city(Art._cityOnly);
+
+  const ArtGroup(this.paths);
+
+  final List<String> paths;
+
+  static ArtGroup of(RaceStage stage) => stage == RaceStage.city ? city : hills;
+
+  static final Set<String> _all = {for (final group in values) ...group.paths};
+}
+
+/// Loads the art and hands out sprites by path. The art every stage uses
+/// stays; that of a group of stages is loaded when such a stage is shown and
+/// freed when another one is (see [useStage]).
 class GameSprites {
   final Map<String, Sprite> _sprites = {};
-  bool _loaded = false;
+  late Images _images;
+  Future<void>? _firstLoad;
+  bool _isLoaded = false;
 
-  Sprite operator [](String path) => _sprites[path]!;
+  /// Keeps every group once loaded. For tests, which switch stages without
+  /// waiting for pictures.
+  bool _keepsAll = false;
+
+  final Map<ArtGroup, Future<void>> _loading = {};
+  final Set<ArtGroup> _ready = {};
+  ArtGroup? _wanted;
+
+  /// Stands in for art that is not loaded (yet): draws nothing.
+  late final Sprite _blank;
+
+  /// Paths that were asked for while not loaded. Tests check that it stays
+  /// empty.
+  @visibleForTesting
+  final Set<String> missing = {};
+
+  Sprite operator [](String path) => _sprites[path] ?? _missing(path);
+
+  Sprite _missing(String path) {
+    if (missing.add(path)) debugPrint('Art not loaded: $path');
+    return _blank;
+  }
+
+  /// Whether the art of [stage] can be drawn.
+  bool isReady(RaceStage stage) => _ready.contains(ArtGroup.of(stage));
+
+  /// Loads the art of [stage]. Once it is there, the art only other stages
+  /// use is freed. Completes at once if it is already loaded.
+  Future<void> useStage(RaceStage stage) {
+    final group = ArtGroup.of(stage);
+    _wanted = group;
+    if (_ready.contains(group)) {
+      _releaseAllBut(group);
+      return SynchronousFuture(null);
+    }
+    return _loading[group] ??= _loadGroup(group).then((_) {
+      _ready.add(group);
+      if (_wanted == group) {
+        _releaseAllBut(group);
+      } else if (!_keepsAll) {
+        _release(group); // Another stage was chosen meanwhile.
+      }
+    });
+  }
+
+  void _releaseAllBut(ArtGroup keep) {
+    if (_keepsAll) return;
+    for (final group in ArtGroup.values) {
+      if (group != keep && _ready.contains(group)) _release(group);
+    }
+  }
+
+  void _release(ArtGroup group) {
+    _ready.remove(group);
+    _loading.remove(group);
+    for (final path in group.paths) {
+      _sprites.remove(path);
+      for (final variant in _variants.remove(path) ?? const <Sprite>[]) {
+        variant.image.dispose();
+      }
+      _images.clear(path); // Disposes the picture.
+    }
+  }
+
+  Future<void> _loadGroup(ArtGroup group) =>
+      Future.wait([for (final path in group.paths) _loadOne(path)]);
 
   /// One of the colours of a picture that has several.
   Sprite variant(String path, int number) {
@@ -198,12 +330,31 @@ class GameSprites {
     return size.y / size.x;
   }
 
-  Future<void> load(Images images) async {
-    if (_loaded) return;
+  /// Loads the art every stage uses and that of [stage]. With [everything]
+  /// all groups are loaded and kept, as tests need.
+  Future<void> load(
+    Images images, {
+    RaceStage stage = RaceStage.slope,
+    bool everything = false,
+  }) async {
+    // Returns at once when done: tests load in real time and then call this
+    // again under a fake clock, where waiting on the old future never ends.
+    if (_isLoaded) return;
+    await (_firstLoad ??= _load(images, stage, everything));
+    _isLoaded = true;
+  }
+
+  Future<void> _load(Images images, RaceStage stage, bool everything) async {
+    _images = images;
+    _keepsAll = everything;
     images.prefix = 'assets/images/';
+    _blank = Sprite(await _emptyImage());
+    final shared = [
+      for (final path in [...Art._untrimmed, ...Art._trimmed])
+        if (!ArtGroup._all.contains(path)) path,
+    ];
     await Future.wait([
-      for (final path in Art._untrimmed)
-        images.load(path).then((image) => _sprites[path] = Sprite(image)),
+      for (final path in shared) _loadOne(path),
       for (final path in Art._creatures)
         images.load(path).then((image) async {
           _creatures[path] = [
@@ -228,27 +379,48 @@ class GameSprites {
         }
         images.clear(Art.babySheet);
       }),
-      for (final path in Art._trimmed)
-        images.load(path).then((image) async {
-          final bounds = await _visibleBounds(image);
-          _sprites[path] = Sprite(
-            image,
-            srcPosition: Vector2(bounds.left, bounds.top),
-            srcSize: Vector2(bounds.width, bounds.height),
-          );
-          final colors = Art._recoloured[path];
-          if (colors == null) return;
-          _variants[path] = [
-            for (final color in colors)
-              Sprite(
-                await _recolour(image, color),
-                srcPosition: Vector2(bounds.left, bounds.top),
-                srcSize: Vector2(bounds.width, bounds.height),
-              ),
-          ];
-        }),
+      if (everything)
+        for (final group in ArtGroup.values) useStage(_stageOf(group))
+      else
+        useStage(stage),
     ]);
-    _loaded = true;
+    if (everything) _wanted = ArtGroup.of(stage);
+  }
+
+  static RaceStage _stageOf(ArtGroup group) =>
+      group == ArtGroup.city ? RaceStage.city : RaceStage.slope;
+
+  /// Loads one picture: whole or trimmed to its visible pixels, and with the
+  /// other colours it comes in.
+  Future<void> _loadOne(String path) async {
+    final image = await _images.load(path);
+    if (!Art._trimmed.contains(path)) {
+      _sprites[path] = Sprite(image);
+      return;
+    }
+    final bounds = await _visibleBounds(image);
+    _sprites[path] = Sprite(
+      image,
+      srcPosition: Vector2(bounds.left, bounds.top),
+      srcSize: Vector2(bounds.width, bounds.height),
+    );
+    final colors = Art._recoloured[path];
+    if (colors == null) return;
+    _variants[path] = [
+      for (final color in colors)
+        Sprite(
+          await _recolour(image, color),
+          srcPosition: Vector2(bounds.left, bounds.top),
+          srcSize: Vector2(bounds.width, bounds.height),
+        ),
+    ];
+  }
+
+  static Future<Image> _emptyImage() {
+    final recorder = PictureRecorder();
+    Canvas(recorder);
+    final picture = recorder.endRecording();
+    return picture.toImage(1, 1).whenComplete(picture.dispose);
   }
 
   /// Widths in pixels of the copies of each creature, small to large.

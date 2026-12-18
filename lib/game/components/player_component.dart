@@ -127,7 +127,11 @@ class PlayerComponent extends RacerComponent {
 
   void _steerWhileHeld(double dt) {
     if (heldDirection == 0) return;
-    final step = heldDirection * GameTuning.steerSpeed * dt;
+    final step =
+        heldDirection *
+        GameTuning.steerSpeed *
+        game.settings.steering.value *
+        dt;
     // Stops softly at the edge, but runs into the walls of stage 3.
     final limit = _isWalled ? _edge + GameTuning.bankRide : _edge - 0.05;
     final room = limit - _targetLateral * heldDirection.sign;

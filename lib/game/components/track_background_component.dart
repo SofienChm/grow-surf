@@ -43,6 +43,11 @@ class TrackBackgroundComponent extends Component
   static const int _coarseRow = 6;
   static const double _fineDepth = 66;
 
+  /// Beyond this depth rows are a pixel or two apart and lie in fog, so every
+  /// second one is left out. Matters in stage 3, which is drawn to 420 m.
+  static const int _farRow = 12;
+  static const double _farDepth = 180;
+
   /// On the slope: share of the half width. Beyond it: lateral units past the
   /// edge.
   static const List<double> _inner = [0, 0.14, 0.28, 0.42, 0.56, 0.7];
@@ -207,7 +212,12 @@ class TrackBackgroundComponent extends Component
     for (; at < coarseFrom; at += _fineRow) {
       _rows.add(at);
     }
-    for (; at <= travelled + view.theme.drawDepth; at += _coarseRow) {
+    final farFrom = ((travelled + _farDepth) / _farRow).ceil() * _farRow;
+    for (; at < farFrom; at += _coarseRow) {
+      _rows.add(at);
+    }
+    // Rows stay on world positions, also where the spacing changes.
+    for (at = farFrom; at <= travelled + view.theme.drawDepth; at += _farRow) {
       _rows.add(at);
     }
 
