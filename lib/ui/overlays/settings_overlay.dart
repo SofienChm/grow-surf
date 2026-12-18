@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../game/grow_surfers_game.dart';
+import '../../services/game_feedback.dart';
 import '../../services/settings_service.dart';
 import '../game_style.dart';
 import 'overlay_panel.dart';
@@ -21,6 +23,22 @@ class SettingsOverlay extends StatelessWidget {
         title: 'Settings',
         children: [
           _SteeringSlider(settings: game.settings),
+          _OnOff(
+            label: 'Sound',
+            value: game.settings.sound,
+            onChanged: (on) {
+              game.settings.setSound(on);
+              if (on) game.feedback.play(Sfx.tap);
+            },
+          ),
+          _OnOff(
+            label: 'Vibration',
+            value: game.settings.vibration,
+            onChanged: (on) {
+              game.settings.setVibration(on);
+              if (on) game.feedback.buzz(Buzz.medium);
+            },
+          ),
           FilledButton(
             onPressed: game.closeSettings,
             child: const Text('Done'),
@@ -63,6 +81,36 @@ class _SteeringSlider extends StatelessWidget {
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [Text('Calm'), Text('Quick')],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnOff extends StatelessWidget {
+  const _OnOff({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final ValueListenable<bool> value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: value,
+      builder: (context, on, _) => Row(
+        children: [
+          Expanded(child: GameText(label, size: 22)),
+          Switch(
+            value: on,
+            onChanged: onChanged,
+            activeThumbColor: GameStyle.navy,
+            activeTrackColor: GameStyle.gold,
           ),
         ],
       ),

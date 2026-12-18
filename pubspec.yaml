@@ -42,6 +42,7 @@ dependencies:
   firebase_core: ">=4.13.0 <4.14.0"
   firebase_auth: ^6.5.7
   firebase_database: ^12.4.7
+  flame_audio: 2.11.14
 
 dev_dependencies:
   flutter_test:
@@ -75,6 +76,7 @@ flutter:
     - assets/images/pickups/
     - assets/images/sleds/
     - assets/images/stage3/
+    - assets/audio/
 
   fonts:
     - family: LilitaOne

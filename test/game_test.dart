@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:grow_surfers/app.dart';
@@ -24,12 +25,14 @@ import 'package:grow_surfers/models/friends_match.dart';
 import 'package:grow_surfers/models/friends_room.dart';
 import 'package:grow_surfers/services/ad_reward_service.dart';
 import 'package:grow_surfers/services/friends_service.dart';
+import 'package:grow_surfers/services/game_feedback.dart';
 import 'package:grow_surfers/services/progression_service.dart';
 import 'package:grow_surfers/services/settings_service.dart';
 import 'package:grow_surfers/ui/overlays/upgrade_card.dart';
 import 'package:grow_surfers/ui/splash_gate.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +47,7 @@ Future<GrowSurfersGame> _pumpGame(
   bool skipSplash = true,
   FriendsService? friends,
   RaceStage? onlyArtOf,
+  GameFeedback? feedback,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -52,6 +56,7 @@ Future<GrowSurfersGame> _pumpGame(
     progression: InMemoryProgressionService(profile),
     ads: const NoAdRewardService(),
     friends: friends,
+    feedback: feedback,
     random: Random(seed),
   );
   // Image decoding needs real time, so do it before the fake clock starts.
@@ -117,8 +122,14 @@ Future<GrowSurfersGame> _startGame(
   WidgetTester tester, {
   int seed = 1,
   PlayerProfile profile = const PlayerProfile(),
+  GameFeedback? feedback,
 }) async {
-  final game = await _pumpGame(tester, seed: seed, profile: profile);
+  final game = await _pumpGame(
+    tester,
+    seed: seed,
+    profile: profile,
+    feedback: feedback,
+  );
   await _launch(tester);
   expect(game.isRunning, isTrue);
   return game;
@@ -1761,6 +1772,120 @@ void main() {
     });
   });
 
+  group('sound and vibration', () {
+    test('every sound has its file', () {
+      for (final sfx in Sfx.values) {
+        expect(
+          File('assets/audio/${sfx.file}').existsSync(),
+          isTrue,
+          reason: sfx.file,
+        );
+      }
+    });
+
+    testWidgets('the race is heard and felt: launch, pickups, hits, finish', (
+      tester,
+    ) async {
+      final heard = _HeardFeedback();
+      final game = await _startGame(tester, feedback: heard);
+      expect(heard.sounds, [Sfx.launch]);
+      _driveThrough(game, [
+        CollectibleComponent(
+          kind: CollectibleKind.crystal,
+          trackDistance: 10,
+          lateral: 0,
+        ),
+        CollectibleComponent(
+          kind: CollectibleKind.coin,
+          trackDistance: 20,
+          lateral: 0,
+        ),
+        ObstacleComponent(
+          kind: ObstacleKind.snowman,
+          trackDistance: 30,
+          lateral: 0,
+        ),
+        ObstacleComponent(
+          kind: ObstacleKind.rock,
+          trackDistance: 60,
+          lateral: 0,
+        ),
+      ]);
+      expect(heard.sounds, [
+        Sfx.launch,
+        Sfx.crystal,
+        Sfx.coin,
+        Sfx.crunch,
+        Sfx.hit,
+      ]);
+      expect(heard.buzzes.last, Buzz.heavy);
+      while (game.isRunning) {
+        game.update(_frame);
+      }
+      expect(heard.sounds.last, anyOf(Sfx.win, Sfx.lose));
+    });
+
+    testWidgets('buying an upgrade rings; a card too dear stays quiet', (
+      tester,
+    ) async {
+      final heard = _HeardFeedback();
+      final game = await _pumpGame(tester, feedback: heard);
+      game.buyUpgrade(UpgradeKind.sled);
+      expect(heard.sounds, isEmpty);
+      game.progression.recordRun(const RunStats(raceLength: 1, distance: 1e6));
+      game.buyUpgrade(UpgradeKind.sled);
+      expect(heard.sounds, [Sfx.buy]);
+      expect(game.progression.profile.value.sledLevel, 2);
+    });
+
+    testWidgets('the vibration switch stops vibrating', (tester) async {
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call.method);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final settings = GameSettings();
+      final feedback = DeviceFeedback(settings)..buzz(Buzz.heavy);
+      expect(calls, ['HapticFeedback.vibrate']);
+      settings.setVibration(false);
+      feedback.buzz(Buzz.heavy);
+      expect(calls, hasLength(1));
+    });
+
+    test('sound and vibration choices are saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      GameSettings.saved()
+        ..setSound(false)
+        ..setVibration(false);
+      await Future<void>.delayed(Duration.zero);
+      final again = GameSettings.saved();
+      await again.load();
+      expect(again.sound.value, isFalse);
+      expect(again.vibration.value, isFalse);
+    });
+
+    testWidgets('the settings screen has both switches', (tester) async {
+      final game = await _pumpGame(tester);
+      game.openSettings();
+      await tester.pump();
+      await tester.tap(find.byType(Switch).first);
+      await tester.pump();
+      expect(game.settings.sound.value, isFalse);
+      await tester.tap(find.byType(Switch).last);
+      await tester.pump();
+      expect(game.settings.vibration.value, isFalse);
+    });
+  });
+
   group('settings', () {
     testWidgets('the gear opens the settings, not the race', (tester) async {
       final game = await _pumpGame(tester);
@@ -1814,6 +1939,21 @@ void main() {
       expect(input.direction, lessThan(1));
     });
   });
+}
+
+/// Remembers every sound and vibration the game asked for.
+class _HeardFeedback implements GameFeedback {
+  final List<Sfx> sounds = [];
+  final List<Buzz> buzzes = [];
+
+  @override
+  Future<void> load() async {}
+
+  @override
+  void play(Sfx sfx, {double volume = 1}) => sounds.add(sfx);
+
+  @override
+  void buzz(Buzz strength) => buzzes.add(strength);
 }
 
 /// A room on this phone only: Bob is a friend who drives at a steady speed.

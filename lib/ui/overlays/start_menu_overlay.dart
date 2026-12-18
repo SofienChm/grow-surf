@@ -101,7 +101,7 @@ class StartMenuOverlay extends StatelessWidget {
                     child: UpgradeCard(
                       kind: kind,
                       profile: profile,
-                      onBuy: () => game.progression.buyUpgrade(kind),
+                      onBuy: () => game.buyUpgrade(kind),
                     ),
                   ),
               ],

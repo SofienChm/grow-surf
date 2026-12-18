@@ -119,11 +119,25 @@ coins, each player picks a character (the user will draw them later).
 | `models/friends_match.dart` | Race with friends: seed, racers, looks, ranking |
 | `models/friends_room.dart`, `services/friends_service.dart` | Rooms in the database (`rooms/{code}`: host, stage, players, race, live) and the Firebase service |
 | `models/run_stats.dart` | HUD snapshot and `RunReward` |
-| `services/` | `SavedProgressionService`; `GameSettings` (steering speed, saved); ads are a stub; missions list is empty |
+| `services/` | `SavedProgressionService`; `GameSettings` (steering speed, sound, vibration, saved); `GameFeedback` (sounds and vibration); ads are a stub; missions list is empty |
 | `ui/game_style.dart` | UI colours, `GameText` (outlined), `GamePill`; font Lilita One (OFL) |
 | `ui/splash_gate.dart`, `ui/overlays/` | Splash, home (`home_side_buttons.dart`, `upgrade_card.dart`; `stage_selector.dart` is only in the friends menu), launch, HUD, pause, game over, settings (gear on the home menu, button on the pause screen) |
 | `tool/cut_player_sheet.py`, `tool/shrink_art.py` | Cut the Baby poses out of the user's sheet; make small shipped copies of the user's pictures in `needs/` |
 | `tool/make_art.py` | Draws the stand-in art and processes the pictures in `needs/` |
+| `tool/make_sounds.py` | Synthesizes the sound effects in `assets/audio/` (original, WAV, about 320 KB in all) |
+
+## Sound and vibration
+
+Added 2026-12-18 (tests only, not yet heard on a phone). `flame_audio`
+2.11.14 (audioplayers 6.7). The game calls `game.feedback.play(Sfx.x)` and
+`game.feedback.buzz(Buzz.x)`; `DeviceFeedback` checks the settings, so
+callers never do. Tests and any game built without one get
+`SilentFeedback`; `_HeardFeedback` in the tests records the calls.
+Each `Sfx` has a few players used in turn, low-latency mode on Android.
+Sounds mix with the player's own music and follow the iPhone silent switch
+(iOS `ambient`, Android no audio focus). They load after the splash, so the
+first moment may be silent. To change a sound, edit `tool/make_sounds.py`
+and run it, or drop a better file with the same name into `assets/audio/`.
 
 ## Rules that are easy to break
 
@@ -239,14 +253,9 @@ in memory; all art together is about 65 MB unpacked), old rooms cleared,
 
 Next or open:
 
-- **Sound and vibration** (the biggest gap in game feel). Short sounds for
-  launch, hits, landings, crystals/boost, coins, countdown and win/lose, plus
-  music on the menu and in the race. Small vibrations (`HapticFeedback`) on
-  hits, hard landings and boosts. Add on/off switches for sound, music and
-  vibration to `GameSettings` and the settings screen. Sounds must be
-  original or properly licensed; keep files small (ogg/m4a). Flame has
-  `flame_audio`; check that its version works with Flame 1.35.1 and
-  Flutter 3.35.4.
+- **Music** for the menu and the race, with its own switch in settings.
+  Must be original or properly licensed. Sound effects and vibration are
+  done (see "Sound and vibration").
 - **Tutorial for the first race.** Today only "Double tap to jump" is shown.
   Teach in the first run, step by step, with short hints that wait for the
   player: pull back the slingshot, hold left or right half to steer (or
@@ -259,7 +268,7 @@ Next or open:
   have not been checked. The character is still called Skritch.
 - Final art: poses for Kid, Teen and Adult, see `ART_REQUESTS.md`.
 - Missions, rewarded ads (2x coins, see the TODO in `game_over_overlay.dart`)
-  and sound.
+  and music.
 - Before the store: a release signing key.
 
 The character must stay an original design, only loosely inspired by Stitch.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
@@ -13,6 +14,7 @@ import '../models/race_stage.dart';
 import '../models/run_stats.dart';
 import '../services/ad_reward_service.dart';
 import '../services/friends_service.dart';
+import '../services/game_feedback.dart';
 import '../services/progression_service.dart';
 import '../services/settings_service.dart';
 import 'components/bot_component.dart';
@@ -59,9 +61,11 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     required this.ads,
     FriendsService? friends,
     GameSettings? settings,
+    GameFeedback? feedback,
     math.Random? random,
   }) : friends = friends ?? FirebaseFriendsService(),
        settings = settings ?? GameSettings(),
+       feedback = feedback ?? const SilentFeedback(),
        track = TrackManager(random: random);
 
   final ProgressionService progression;
@@ -69,6 +73,9 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
 
   /// The player's choices, like how fast steering is.
   final GameSettings settings;
+
+  /// Sounds and vibrations. Silent unless the app gives a real one.
+  final GameFeedback feedback;
 
   /// Rooms and live positions for races with friends.
   final FriendsService friends;
@@ -192,6 +199,8 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       settings.load(),
       sprites.load(images, stage: _stage.value),
     ]);
+    // The sounds do not hold up the splash; until loaded they are silent.
+    unawaited(feedback.load());
     await world.addAll([
       _background,
       scenery,
@@ -402,6 +411,9 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
 
   void _fire(double power, double aim) {
     player.launch(power: power, aim: aim);
+    feedback
+      ..play(Sfx.launch, volume: 0.5 + 0.5 * power)
+      ..buzz(Buzz.light);
     if (_withFriends.isOn) _withFriends.onFired();
     _phase = GamePhase.running;
     _publishStats();
@@ -452,7 +464,18 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _phase = GamePhase.finished;
     _publishStats(outcome);
     _lastReward = progression.recordRun(_stats.value);
+    feedback.play(outcome == RunOutcome.won ? Sfx.win : Sfx.lose);
+    if (outcome == RunOutcome.won) feedback.buzz(Buzz.medium);
     _showOnly(GameOverlays.gameOver);
+  }
+
+  /// Buys an upgrade on the home menu, with a sound.
+  void buyUpgrade(UpgradeKind kind) {
+    if (!progression.profile.value.canBuy(kind)) return;
+    progression.buyUpgrade(kind);
+    feedback
+      ..play(Sfx.buy)
+      ..buzz(Buzz.light);
   }
 
   /// Settings open on top of the menu or the pause screen.

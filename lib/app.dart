@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'game/grow_surfers_game.dart';
 import 'services/ad_reward_service.dart';
+import 'services/game_feedback.dart';
 import 'services/progression_service.dart';
 import 'services/settings_service.dart';
 import 'ui/overlays/friends_menu_overlay.dart';
@@ -27,13 +28,17 @@ class GrowSurfersApp extends StatefulWidget {
 }
 
 class _GrowSurfersAppState extends State<GrowSurfersApp> {
-  late final GrowSurfersGame _game =
-      widget.game ??
-      GrowSurfersGame(
-        progression: SavedProgressionService(),
-        ads: const NoAdRewardService(),
-        settings: GameSettings.saved(),
-      );
+  late final GrowSurfersGame _game = widget.game ?? _makeGame();
+
+  static GrowSurfersGame _makeGame() {
+    final settings = GameSettings.saved();
+    return GrowSurfersGame(
+      progression: SavedProgressionService(),
+      ads: const NoAdRewardService(),
+      settings: settings,
+      feedback: DeviceFeedback(settings),
+    );
+  }
 
   static const TextStyle _buttonText = TextStyle(
     fontFamily: GameStyle.fontFamily,

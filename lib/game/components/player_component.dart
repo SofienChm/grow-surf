@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 
 import '../../models/evolution_stage.dart';
 import '../../models/player_profile.dart';
+import '../../services/game_feedback.dart';
 import '../game_sprites.dart';
 import '../game_tuning.dart';
 import 'collectible_component.dart';
@@ -208,6 +209,9 @@ class PlayerComponent extends RacerComponent {
           : GameTuning.bankHitLossKmh;
       if (isWall) showHit(0.5);
       game.perspective.shake(GameTuning.hitShake * 0.5);
+      game.feedback
+        ..play(Sfx.bump, volume: isWall ? 1 : 0.7)
+        ..buzz(Buzz.light);
       game.playerSpray.burst(16);
       kickSquash(-2);
     }
@@ -247,9 +251,13 @@ class PlayerComponent extends RacerComponent {
     final strength = (impact / 900).clamp(0.0, 1.0);
     _landingStrength = strength;
     kickSquash(-7 * strength);
-    if (impact > 150) game.playerSpray.burst((10 + 30 * strength).round());
+    if (impact > 150) {
+      game.playerSpray.burst((10 + 30 * strength).round());
+      game.feedback.play(Sfx.land, volume: 0.4 + 0.6 * strength);
+    }
     if (impact > GameTuning.hardLanding) {
       game.perspective.shake(GameTuning.landingShake * (0.4 + strength));
+      game.feedback.buzz(Buzz.medium);
     }
   }
 
@@ -310,8 +318,12 @@ class PlayerComponent extends RacerComponent {
           case CollectibleKind.crystal:
             crystals++;
             motion.addBoost(GameTuning.crystalBoostKmh);
+            game.feedback
+              ..play(Sfx.crystal)
+              ..buzz(Buzz.light);
           case CollectibleKind.coin:
             coins++;
+            game.feedback.play(Sfx.coin);
         }
         other.removeFromParent();
       case ObstacleComponent():
@@ -327,6 +339,9 @@ class PlayerComponent extends RacerComponent {
         motion.takeOff(GameTuning.rampTakeOff, always: plan != null);
         motion.addBoost(GameTuning.rampBoostKmh);
         kickSquash(4);
+        game.feedback
+          ..play(Sfx.ramp)
+          ..buzz(Buzz.light);
         game.playerSpray.burst(18);
     }
   }
@@ -339,6 +354,16 @@ class PlayerComponent extends RacerComponent {
     showHit(severity);
     game.perspective.shake(GameTuning.hitShake * severity);
     game.playerSpray.burst(30);
+    final kind = obstacle.kind;
+    game.feedback
+      ..play(
+        kind.breaks
+            ? Sfx.crunch
+            : severity < 0.5
+            ? Sfx.bump
+            : Sfx.hit,
+      )
+      ..buzz(severity >= 0.85 ? Buzz.heavy : Buzz.medium);
     if (obstacle.kind.breaks) obstacle.removeFromParent();
     if (obstacle.kind.isBig) _slideOff(obstacle);
   }

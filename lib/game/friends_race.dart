@@ -121,9 +121,16 @@ class _FriendsRace {
     final startAt = match.value!.startAt!;
     final seconds = (_service.serverNow - startAt) / 1000;
     if (!isGo) {
-      countdown.value = math.max(0, -seconds).ceil();
+      final left = math.max(0, -seconds).ceil();
+      if (left != countdown.value && left > 0 && left <= 3) {
+        game.feedback.play(Sfx.beep);
+      }
+      countdown.value = left;
       if (seconds < 0 || game.phase != GamePhase.aiming) return;
       isGo = true;
+      game.feedback
+        ..play(Sfx.go)
+        ..buzz(Buzz.light);
       final shot = _heldShot;
       if (shot != null) game._fire(shot.power, shot.aim);
     }
@@ -170,6 +177,9 @@ class _FriendsRace {
       game.overlays.remove(GameOverlays.pause);
       game._phase = GamePhase.finished;
       game._publishStats();
+      final first = game._stats.value.place == 1;
+      game.feedback.play(first ? Sfx.win : Sfx.lose);
+      if (first) game.feedback.buzz(Buzz.medium);
       game._showOnly(GameOverlays.friendsResults);
       return;
     }
