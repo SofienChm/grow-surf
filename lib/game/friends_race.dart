@@ -238,7 +238,8 @@ class _FriendsRace {
     } else {
       _setMatch(
         stage: before?.stage ?? RaceStage.slope,
-        look: before?.player.look ?? RacerLook.blue,
+        look: before?.player.look ?? RacerLook.skritch,
+        sled: before?.player.sled ?? 0,
       );
     }
     game._showOnly(GameOverlays.friendsMenu);
@@ -296,12 +297,13 @@ class _FriendsRace {
   }
 
   /// All stages are open here. What was won in the stages does not matter.
-  void change({RaceStage? stage, RacerLook? look}) {
+  void change({RaceStage? stage, RacerLook? look, int? sled}) {
     final match = this.match.value;
     if (match == null || game.phase != GamePhase.home) return;
     _setMatch(
       stage: stage ?? match.stage,
       look: look ?? match.player.look,
+      sled: sled ?? match.player.sled,
       seed: match.seed,
     );
   }
@@ -309,12 +311,14 @@ class _FriendsRace {
   void _setMatch({
     required RaceStage stage,
     required RacerLook look,
+    required int sled,
     int? seed,
   }) {
     match.value = FriendsMatch.withBots(
       stage: stage,
       seed: seed ?? game.track.newSeed(),
       look: look,
+      sled: sled,
     );
     game._stage.value = stage;
     game._resetTrack();

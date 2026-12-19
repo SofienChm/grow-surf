@@ -9,7 +9,7 @@ import '../../services/friends_service.dart';
 import '../game_style.dart';
 import 'stage_selector.dart';
 
-/// Before a race with friends: name, colour and stage, then a room by code or
+/// Before a race with friends: name, character, sled and stage, then a room by code or
 /// a practice race against bots. In a room it is the waiting room.
 class FriendsMenuOverlay extends StatefulWidget {
   const FriendsMenuOverlay({super.key, required this.game});
@@ -91,6 +91,7 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
       () => friends.createRoom(
         name: name,
         look: match.player.look,
+        sled: match.player.sled,
         stage: match.stage,
       ),
     );
@@ -100,7 +101,12 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
     final name = _checkedName();
     if (name == null) return;
     _run(
-      () => friends.joinRoom(_code.text, name: name, look: match.player.look),
+      () => friends.joinRoom(
+        _code.text,
+        name: name,
+        look: match.player.look,
+        sled: match.player.sled,
+      ),
     );
   }
 
@@ -181,9 +187,14 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
           label: 'Your name',
           maxLength: FriendsMenuOverlay.maxNameLength,
         ),
-        _colours(
+        _characters(
           selected: match.player.look,
           onTap: (look) => game.changeMatch(look: look),
+        ),
+        _sleds(
+          look: match.player.look,
+          selected: match.player.sled,
+          onTap: (sled) => game.changeMatch(sled: sled),
         ),
         FilledButton(
           onPressed: _busy ? null : () => _create(match),
@@ -248,8 +259,8 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
             ),
           ),
           for (final one in room.players) _playerLine(one, room, myId),
-          if (me != null)
-            _colours(
+          if (me != null) ...[
+            _characters(
               selected: me.look,
               taken: {
                 for (final one in room.players)
@@ -257,6 +268,12 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
               },
               onTap: (look) => _run(() => friends.setLook(look)),
             ),
+            _sleds(
+              look: me.look,
+              selected: me.sled,
+              onTap: (sled) => _run(() => friends.setSled(sled)),
+            ),
+          ],
           _status(),
           if (isHost)
             FilledButton(
@@ -279,7 +296,7 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
   Widget _playerLine(RoomPlayer one, FriendsRoom room, String? myId) => Row(
     spacing: 10,
     children: [
-      _dot(one.look.color),
+      _avatar(one.look),
       Expanded(
         child: Text(
           one.id == myId ? '${one.name} (you)' : one.name,
@@ -363,64 +380,119 @@ class _FriendsMenuOverlayState extends State<FriendsMenuOverlay> {
     ),
   );
 
-  Widget _colours({
+  /// The characters to choose from. Those of friends are dimmed.
+  Widget _characters({
     required RacerLook selected,
     required ValueChanged<RacerLook> onTap,
     Set<RacerLook> taken = const {},
   }) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    spacing: 14,
+    spacing: 6,
     children: [
       for (final look in RacerLook.values)
-        _colour(
-          look,
-          isSelected: look == selected,
-          isTaken: taken.contains(look),
-          onTap: onTap,
+        Expanded(
+          child: _tile(
+            label: look.title,
+            picture: look.picture,
+            color: look.color,
+            isSelected: look == selected,
+            isTaken: taken.contains(look),
+            onTap: () => onTap(look),
+          ),
         ),
     ],
   );
 
-  Widget _colour(
-    RacerLook look, {
+  /// The sleds of the chosen character. Only looks: all are equally fast.
+  Widget _sleds({
+    required RacerLook look,
+    required int selected,
+    required ValueChanged<int> onTap,
+  }) => Row(
+    spacing: 8,
+    children: [
+      for (final (i, path) in look.sleds.indexed)
+        Expanded(
+          child: _tile(
+            label: '${look.title} sled ${i + 1}',
+            picture: 'assets/images/$path',
+            color: look.color,
+            isSelected: i == selected,
+            onTap: () => onTap(i),
+            showLabel: false,
+          ),
+        ),
+    ],
+  );
+
+  Widget _tile({
+    required String label,
+    required String picture,
+    required Color color,
     required bool isSelected,
-    required bool isTaken,
-    required ValueChanged<RacerLook> onTap,
+    required VoidCallback onTap,
+    bool isTaken = false,
+    bool showLabel = true,
   }) => Semantics(
     button: true,
     enabled: !isTaken,
     selected: isSelected,
-    label: look.title,
+    label: label,
     child: GestureDetector(
-      onTap: isTaken || _busy ? null : () => onTap(look),
+      onTap: isTaken || _busy || isSelected ? null : onTap,
       child: Opacity(
         opacity: isTaken ? 0.3 : 1,
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: look.color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isSelected ? Colors.white : GameStyle.slate,
-              width: isSelected ? 5 : 3,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Color.lerp(color, Colors.white, 0.55),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected ? Colors.white : GameStyle.slate,
+                    width: isSelected ? 4 : 2,
+                  ),
+                  boxShadow: isSelected
+                      ? [BoxShadow(color: color, blurRadius: 8, spreadRadius: 1)]
+                      : null,
+                ),
+                child: Image.asset(
+                  picture,
+                  cacheWidth: 160,
+                  fit: BoxFit.contain,
+                  semanticLabel: label,
+                ),
+              ),
             ),
-          ),
-          child: isSelected
-              ? const Icon(Icons.check, color: Colors.white, size: 30)
-              : null,
+            if (showLabel)
+              FittedBox(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isSelected ? Colors.white : Colors.white70,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     ),
   );
 
-  Widget _dot(Color color) => Container(
-    width: 22,
-    height: 22,
+  Widget _avatar(RacerLook look) => Container(
+    width: 34,
+    height: 34,
+    padding: const EdgeInsets.all(1),
     decoration: BoxDecoration(
-      color: color,
+      color: Color.lerp(look.color, Colors.white, 0.55),
       shape: BoxShape.circle,
       border: Border.all(color: Colors.white, width: 2),
     ),
+    child: ClipOval(child: Image.asset(look.picture, cacheWidth: 96)),
   );
 }

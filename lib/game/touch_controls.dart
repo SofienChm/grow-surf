@@ -22,12 +22,16 @@ class _TouchControls {
     _steering.clear();
   }
 
-  /// Hands the held direction to the player. Once per physics step.
-  void steer(double dt) {
-    _steering
-      ..sensitivity = game.settings.steering.value
-      ..update(dt);
-    game.player.heldDirection = _steering.direction;
+  /// Moves the player as far as the fingers slid. Once per physics step.
+  void steer() {
+    final pixels = _steering.take();
+    if (pixels == 0) return;
+    game.player.slide(
+      pixels /
+          game.perspective.width *
+          GameTuning.steerAcrossScreen *
+          game.settings.steering.value,
+    );
   }
 
   void start(DragStartEvent event) {
@@ -36,10 +40,7 @@ class _TouchControls {
     _touchStart = game._clock;
     _touchMoved = 0;
     if (game.isRunning) {
-      _steering.press(
-        event.pointerId,
-        onRightHalf: event.canvasPosition.x > game.perspective.width / 2,
-      );
+      _steering.press(event.pointerId);
     }
     if (!game.isRunning || lastTap == null) return;
     if (game._clock - lastTap <= GameTuning.doubleTapPause) {

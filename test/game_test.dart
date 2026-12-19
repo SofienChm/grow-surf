@@ -950,43 +950,22 @@ void main() {
     expect(game.phase, GamePhase.home);
   });
 
-  testWidgets('holding a side steers until the finger lifts', (tester) async {
+  testWidgets('a long slide stops softly at the edge', (tester) async {
     final game = await _startGame(tester);
     game.track.useOnly(const []);
     final player = game.player;
-    void play(int frames, [void Function()? each]) {
-      for (var i = 0; i < frames; i++) {
-        game.update(_frame);
-        each?.call();
-      }
+    final finger = await tester.startGesture(const Offset(400, 600));
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(const Offset(-30, 0));
+      game.update(_frame);
     }
-
-    // A finger that does not move, on the left half.
-    var last = player.lateral;
-    final hold = await tester.startGesture(const Offset(80, 600));
-    play(10);
-    last = player.lateral;
-    play(25, () {
-      expect(player.lateral, lessThan(last), reason: 'never stops');
-      last = player.lateral;
-    });
-    play(90);
+    for (var i = 0; i < 90; i++) {
+      game.update(_frame);
+    }
+    await finger.up();
     final edge = game.perspective.course.halfWidth(player.travelled);
     expect(player.lateral, inInclusiveRange(-edge - 0.05, -edge + 0.35));
-
-    // Stops softly after the release, in the middle of the slope.
-    await hold.up();
-    final back = await tester.startGesture(const Offset(330, 600));
-    while (player.lateral < -0.3) {
-      play(1);
-    }
-    await back.up();
-    play(1);
-    expect(player.sideways, greaterThan(0.5), reason: 'no sudden stop');
-    play(40);
-    // What is left is the outward push of the bends.
-    expect(player.sideways.abs(), lessThan(0.6));
-    expect(player.lateral.abs(), lessThan(0.9));
+    expect(player.sideways.abs(), lessThan(0.3));
   });
 
   testWidgets('holding on into a wall of stage 3 costs speed, once', (
@@ -1004,8 +983,10 @@ void main() {
     }
     var hits = 0;
     var before = player.motion.boost;
-    final hold = await tester.startGesture(const Offset(330, 600));
+    // Slides far right, into the wall, and keeps the finger there.
+    final hold = await tester.startGesture(const Offset(100, 600));
     for (var i = 0; i < 180; i++) {
+      if (i < 10) await hold.moveBy(const Offset(30, 0));
       game.update(_frame);
       if (player.motion.boost < before - GameTuning.wallHitLossKmh / 2) hits++;
       before = player.motion.boost;
@@ -1015,42 +996,61 @@ void main() {
     expect(game.isRunning, isTrue);
   });
 
-  testWidgets('sliding the finger steers that way and back', (tester) async {
+  testWidgets('the sled follows the finger and stays where it stops', (
+    tester,
+  ) async {
     final game = await _startGame(tester);
     game.track.useOnly(const []);
+    final player = game.player;
     void play(int frames) {
       for (var i = 0; i < frames; i++) {
         game.update(_frame);
       }
     }
 
-    // Starts on the right half, slides far left and then stays there.
+    play(30); // Out of the slingshot.
+    final start = player.lateral;
+    // A finger held still does nothing.
     final finger = await tester.startGesture(const Offset(380, 600));
-    await finger.moveBy(const Offset(-120, 0));
-    play(20);
-    final early = game.player.lateral;
-    play(20);
-    expect(game.player.lateral, lessThan(early - 0.4));
-    // A short way back is enough to turn around.
-    await finger.moveBy(const Offset(80, 0));
-    play(15);
-    expect(game.player.sideways, greaterThan(1));
+    play(30);
+    expect(player.lateral, closeTo(start, 0.05));
+
+    // Slides a quarter of the screen to the left: the sled follows quickly.
+    final quarter = 412 / 4;
+    final expected = GameTuning.steerAcrossScreen / 4;
+    await finger.moveBy(Offset(-quarter, 0));
+    play(6);
+    expect(player.lateral, lessThan(start - expected * 0.5));
+    play(30);
+    expect(player.lateral, closeTo(start - expected, 0.05));
+    // Stays there while the finger rests, also through turns.
+    play(120);
+    expect(player.lateral, closeTo(start - expected, 0.05));
+    expect(player.steering.abs(), lessThan(0.1), reason: 'straightened up');
+
+    // Back to the right at once.
+    await finger.moveBy(Offset(quarter / 2, 0));
+    play(6);
+    expect(player.sideways, greaterThan(1));
+    expect(player.steering, greaterThan(0.1), reason: 'leans into it');
     await finger.up();
+    play(30);
+    expect(player.lateral, closeTo(start - expected / 2, 0.05));
   });
 
-  test('the newest finger steers, and the older one after it', () {
-    final input = SteeringInput()..press(1, onRightHalf: false);
-    expect(input.direction, 0, reason: 'may still be a tap');
-    input.update(1);
-    expect(input.direction, -1);
+  test('slides are added up until the game takes them', () {
+    final input = SteeringInput()
+      ..press(1)
+      ..move(1, 10)
+      ..press(2)
+      ..move(2, -4)
+      ..move(3, 50); // Not pressed.
+    expect(input.take(), 6);
+    expect(input.take(), 0);
     input
-      ..press(2, onRightHalf: true)
-      ..update(1);
-    expect(input.direction, 1);
-    input.release(2);
-    expect(input.direction, -1);
-    input.release(1);
-    expect(input.direction, 0);
+      ..release(1)
+      ..move(1, 10);
+    expect(input.take(), 0);
   });
 
   testWidgets('a double tap jumps, single taps and steering do not', (
@@ -1699,6 +1699,48 @@ void main() {
       expect(find.text('Left'), findsOneWidget);
     });
 
+    test('a player keeps character and sled in the room', () {
+      const bob = RoomPlayer(
+        id: 'bob',
+        name: 'Bob',
+        look: RacerLook.bear,
+        sled: 2,
+        slot: 1,
+      );
+      final back = RoomPlayer.fromJson('bob', bob.toJson())!;
+      expect((back.look, back.sled, back.slot), (RacerLook.bear, 2, 1));
+      // Rooms of older versions have no sled.
+      final old = RoomPlayer.fromJson('x', {'name': 'X', 'look': 9, 'slot': 0});
+      expect((old!.look, old.sled), (RacerLook.values.last, 0));
+      expect(back.racer.sledArt, 'sleds/bear_3.png');
+    });
+
+    testWidgets('each one races as the chosen character on the chosen sled', (
+      tester,
+    ) async {
+      final (game, friends) = await openRoom(tester);
+      await tester.tap(find.bySemanticsLabel('Dino').first);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Dino sled 4').first);
+      await tester.pump();
+      final me = friends.room.value!.player('me')!;
+      expect((me.look, me.sled), (RacerLook.dino, 3));
+      // Bob has the bunny: it cannot be chosen.
+      await tester.tap(find.bySemanticsLabel('Bunny').first);
+      await tester.pump();
+      expect(friends.room.value!.player('me')!.look, RacerLook.dino);
+
+      await tester.tap(find.text('START RACE'));
+      await tester.pump();
+      expect(game.player.creatureArt, 'player/dino_sheet.png');
+      expect(game.player.sledArt, 'sleds/dino_4.png');
+      expect(game.player.hasScarf, isFalse);
+      final bob = game.bots.firstWhere((bot) => bot.isRemote);
+      expect(bob.creatureArt, 'player/bunny_sheet.png');
+      expect(bob.sledArt, 'sleds/bunny_1.png');
+      expect(bob.pose, isNotNull);
+    });
+
     testWidgets('leaving the room goes back to practice with bots', (
       tester,
     ) async {
@@ -1744,6 +1786,45 @@ void main() {
         expect(game.sprites.missing, isEmpty);
       });
     }
+
+    testWidgets('a race with friends loads only the art of its racers', (
+      tester,
+    ) async {
+      final game = await _pumpGame(tester, onlyArtOf: RaceStage.slope);
+      Future<void> settle() async {
+        for (var i = 0; i < 300 && !game.sprites.racersReady; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+        }
+        await tester.pump();
+      }
+
+      game.openFriends();
+      await tester.pump();
+      for (final look in RacerLook.values) {
+        game.changeMatch(look: look, sled: look.index % 4);
+        await settle();
+        expect(game.sprites.racersReady, isTrue);
+      }
+      await tester.tap(find.text('PRACTICE WITH BOTS'));
+      await tester.pump();
+      expect(game.phase, GamePhase.aiming);
+      await tester.dragFrom(const Offset(206, 720), _fullPull);
+      await tester.pump();
+      expect(game.isRunning, isTrue);
+      game.sprites.missing.clear();
+      for (var frame = 0; frame < 240; frame++) {
+        game.update(_frame);
+        if (frame % 12 == 0) render(game);
+      }
+      expect(game.sprites.missing, isEmpty);
+      expect(
+        {game.player.creatureArt, for (final bot in game.bots) bot.creatureArt},
+        hasLength(4),
+        reason: 'four different characters',
+      );
+    });
 
     testWidgets('a stage waits for its art; the others are freed', (
       tester,
@@ -1902,17 +1983,19 @@ void main() {
       expect(find.text('TAP TO PLAY'), findsOneWidget);
     });
 
-    testWidgets('quicker steering crosses the slope faster', (tester) async {
+    testWidgets('quicker steering moves further for the same slide', (
+      tester,
+    ) async {
       Future<double> crossing(double steering) async {
         final game = await _startGame(tester);
         game.settings.setSteering(steering);
         game.track.useOnly(const []);
-        final hold = await tester.startGesture(const Offset(380, 600));
-        for (var i = 0; i < 30; i++) {
+        final start = game.player.lateral;
+        await tester.dragFrom(const Offset(150, 600), const Offset(60, 0));
+        for (var i = 0; i < 60; i++) {
           game.update(_frame);
         }
-        await hold.up();
-        return game.player.lateral;
+        return game.player.lateral - start;
       }
 
       final calm = await crossing(GameSettings.minSteering);
@@ -1927,16 +2010,6 @@ void main() {
       expect(settings.steering.value, GameSettings.maxSteering);
       settings.setSteering(0);
       expect(settings.steering.value, GameSettings.minSteering);
-    });
-
-    test('a short slide steers fully when steering is quick', () {
-      final input = SteeringInput()
-        ..sensitivity = GameSettings.maxSteering
-        ..press(1, onRightHalf: true)
-        ..move(1, GameTuning.steerRadius / GameSettings.maxSteering);
-      expect(input.direction, 1);
-      input.sensitivity = 1;
-      expect(input.direction, lessThan(1));
     });
   });
 }
@@ -1981,7 +2054,7 @@ class _FakeFriends implements FriendsService {
   static const RoomPlayer _bob = RoomPlayer(
     id: 'bob',
     name: 'Bob',
-    look: RacerLook.pink,
+    look: RacerLook.bunny,
     slot: 1,
   );
 
@@ -2028,6 +2101,7 @@ class _FakeFriends implements FriendsService {
   Future<void> createRoom({
     required String name,
     required RacerLook look,
+    required int sled,
     required RaceStage stage,
   }) async {
     myId = 'me';
@@ -2035,7 +2109,9 @@ class _FakeFriends implements FriendsService {
       code: 'ABCD',
       hostId: 'me',
       stage: stage,
-      players: [RoomPlayer(id: 'me', name: name, look: look, slot: 0)],
+      players: [
+        RoomPlayer(id: 'me', name: name, look: look, sled: sled, slot: 0),
+      ],
     );
   }
 
@@ -2044,6 +2120,7 @@ class _FakeFriends implements FriendsService {
     String code, {
     required String name,
     required RacerLook look,
+    required int sled,
   }) async {
     throw FriendsError('There is no room ${FriendsService.cleanCode(code)}.');
   }
@@ -2052,7 +2129,26 @@ class _FakeFriends implements FriendsService {
   Future<void> leaveRoom() async => _room.value = null;
 
   @override
-  Future<void> setLook(RacerLook look) async {}
+  Future<void> setLook(RacerLook look) async => _changeMe(look: look);
+
+  @override
+  Future<void> setSled(int sled) async => _changeMe(sled: sled);
+
+  void _changeMe({RacerLook? look, int? sled}) => _change(
+    players: [
+      for (final one in _room.value!.players)
+        if (one.id == myId)
+          RoomPlayer(
+            id: one.id,
+            name: one.name,
+            look: look ?? one.look,
+            sled: sled ?? one.sled,
+            slot: one.slot,
+          )
+        else
+          one,
+    ],
+  );
 
   @override
   Future<void> setStage(RaceStage stage) async => _change(stage: stage);

@@ -39,16 +39,17 @@ class PlayerComponent extends RacerComponent {
 
   PlayerProfile get _profile => game.racingProfile;
 
-  EvolutionStage get _creature => matchRacer?.look.creature ?? _profile.stage;
+  EvolutionStage get _creature => _profile.stage;
 
   @override
-  String get creatureArt => _creature.spritePath;
+  String get creatureArt => matchRacer?.look.sheet ?? _creature.spritePath;
 
   @override
   ({Offset knot, Offset tip}) get scarf => _creature.scarf;
 
   @override
-  Pose? get pose => _creature.hasPoses ? _choosePose() : null;
+  Pose? get pose =>
+      matchRacer != null || _creature.hasPoses ? _choosePose() : null;
 
   Pose _choosePose() {
     if (isStumbling) return Pose.hit;
@@ -66,9 +67,9 @@ class PlayerComponent extends RacerComponent {
 
   /// The sled gets a new look every four upgrade levels.
   @override
-  String get sledArt => matchRacer != null
-      ? Art.friendsSled
-      : Art.sleds[math.min(
+  String get sledArt =>
+      matchRacer?.sledArt ??
+      Art.sleds[math.min(
           (_profile.sledLevel - 1) ~/ 4,
           Art.sleds.length - 1,
         )];
@@ -106,7 +107,6 @@ class PlayerComponent extends RacerComponent {
     currentAirTime = 0;
     pull.setZero();
     _targetLateral = lateral;
-    heldDirection = 0;
     _sideways = 0;
     _stumbleLeft = 0;
     _hopping = false;
@@ -123,20 +123,14 @@ class PlayerComponent extends RacerComponent {
     kickSquash(2.5);
   }
 
-  /// Steers to a side for as long as it is set: -1 is left, 1 is right.
-  double heldDirection = 0;
-
-  void _steerWhileHeld(double dt) {
-    if (heldDirection == 0) return;
-    final step =
-        heldDirection *
-        GameTuning.steerSpeed *
-        game.settings.steering.value *
-        dt;
+  /// Moves the place the sled heads for by [by] lateral units, as a sliding
+  /// finger does. The sled stays there until the finger slides again.
+  void slide(double by) {
+    if (by == 0) return;
     // Stops softly at the edge, but runs into the walls of stage 3.
     final limit = _isWalled ? _edge + GameTuning.bankRide : _edge - 0.05;
-    final room = limit - _targetLateral * heldDirection.sign;
-    if (room > 0) steerBy(heldDirection.sign * math.min(step.abs(), room));
+    final room = limit - _targetLateral * by.sign;
+    if (room > 0) steerBy(by.sign * math.min(by.abs(), room));
   }
 
   bool get _isWalled =>
@@ -185,11 +179,6 @@ class PlayerComponent extends RacerComponent {
   }
 
   void _steer(double dt, {required bool onIce}) {
-    // Turns push towards the outside, harder at higher speed.
-    final turn = game.perspective.course.curvature(travelled);
-    if (!isAirborne) steerBy(-turn * speedKmh * GameTuning.turnDrift * dt);
-    _steerWhileHeld(dt);
-
     // The half-pipe wall leads back to the slope.
     final edge = _edge;
     final wallFrom = edge - 0.05;

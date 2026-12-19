@@ -36,6 +36,7 @@ abstract class FriendsService {
   Future<void> createRoom({
     required String name,
     required RacerLook look,
+    required int sled,
     required RaceStage stage,
   });
 
@@ -43,11 +44,16 @@ abstract class FriendsService {
     String code, {
     required String name,
     required RacerLook look,
+    required int sled,
   });
 
   Future<void> leaveRoom();
 
+  /// Changes the own character, unless someone else in the room has it.
   Future<void> setLook(RacerLook look);
+
+  /// Changes the own sled, 0..3. Anyone may have the same.
+  Future<void> setSled(int sled);
 
   /// Host only.
   Future<void> setStage(RaceStage stage);
@@ -131,12 +137,13 @@ class FirebaseFriendsService implements FriendsService {
   Future<void> createRoom({
     required String name,
     required RacerLook look,
+    required int sled,
     required RaceStage stage,
   }) async {
     final id = await _signIn();
     await leaveRoom();
     unawaited(_sweepOldRooms());
-    final me = RoomPlayer(id: id, name: name, look: look, slot: 0);
+    final me = RoomPlayer(id: id, name: name, look: look, sled: sled, slot: 0);
     for (var tries = 0; tries < 8; tries++) {
       final code = String.fromCharCodes([
         for (var i = 0; i < FriendsService.codeLength; i++)
@@ -166,6 +173,7 @@ class FirebaseFriendsService implements FriendsService {
     String code, {
     required String name,
     required RacerLook look,
+    required int sled,
   }) async {
     code = FriendsService.cleanCode(code);
     if (code.length != FriendsService.codeLength) {
@@ -186,6 +194,7 @@ class FirebaseFriendsService implements FriendsService {
       id: id,
       name: name,
       look: found.freeLook(look, except: id),
+      sled: sled,
       slot: before?.slot ?? found.freeSlot,
     );
     await _guard(() => ref.child('players/$id').set(me.toJson()));
@@ -306,6 +315,13 @@ class FirebaseFriendsService implements FriendsService {
     final free = room.freeLook(look, except: id);
     if (free != look) return; // Someone else has it.
     await _guard(() => _roomRef!.child('players/$id/look').set(look.index));
+  }
+
+  @override
+  Future<void> setSled(int sled) async {
+    final id = _myId;
+    if (_room.value?.player(id) == null) return;
+    await _guard(() => _roomRef!.child('players/$id/sled').set(sled));
   }
 
   @override

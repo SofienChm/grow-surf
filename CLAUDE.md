@@ -92,7 +92,15 @@ coins, each player picks a character (the user will draw them later).
   Nothing signs in or connects until a room is used.
 - Firebase needs Kotlin 2.3 (`android/settings.gradle.kts`) and the
   `compilerOptions` style in `android/app/build.gradle.kts`.
-- `RacerLook`: the Baby in four colours (hue filter). Add new characters there.
+- `RacerLook` (added 2026-12-19): five characters, Skritch (the Baby), Bunny,
+  Dino, Spark and Bear, each with a 10-pose sheet, a menu picture and 4 sleds
+  of its colour. Each player picks a character (one per room) and one of its
+  sleds (`RoomPlayer.sled`, only looks). Rooms store the index: add new
+  characters at the end, and raise the `look` limit in the rules. Only
+  Skritch has a scarf (`hasScarf`).
+- Friends art (`Art.racerOnly`) is loaded only for the racers of the race on
+  screen (`GameSprites.useRacers`, from `_resetTrack` and `prepareLaunch`,
+  which waits for it) and freed after.
 
 ## Code map (`lib/`)
 
@@ -107,7 +115,7 @@ coins, each player picks a character (the user will draw them later).
 | `game/stage_theme.dart` | Looks and camera of each stage: sky, fog, view distance, backdrop layers |
 | `game/stage_layout.dart` | Stage 3: the seven sections and the planned ramps |
 | `game/sled_motion.dart` | Momentum and jump physics, no drawing |
-| `game/steering_input.dart` | Turns held fingers into left or right |
+| `game/steering_input.dart` | Adds up how far the fingers slid sideways |
 | `game/perspective.dart` | Chase camera: projection, lag, yaw, pitch, roll, shake, hiding behind hills |
 | `game/track_manager.dart` | Spawns rows, finds a safe lane for the bot |
 | `game/game_sprites.dart` | `Art` (all image paths) and the sprite loader |
@@ -123,6 +131,7 @@ coins, each player picks a character (the user will draw them later).
 | `ui/game_style.dart` | UI colours, `GameText` (outlined), `GamePill`; font Lilita One (OFL) |
 | `ui/splash_gate.dart`, `ui/overlays/` | Splash, home (`home_side_buttons.dart`, `upgrade_card.dart`; `stage_selector.dart` is only in the friends menu), launch, HUD, pause, game over, settings (gear on the home menu, button on the pause screen) |
 | `tool/cut_player_sheet.py`, `tool/shrink_art.py` | Cut the Baby poses out of the user's sheet; make small shipped copies of the user's pictures in `needs/` |
+| `tool/cut_friends_art.py` | Makes the friends characters (sheets, menu pictures) and their sleds from `needs/friends/` |
 | `tool/make_art.py` | Draws the stand-in art and processes the pictures in `needs/` |
 | `tool/make_sounds.py` | Synthesizes the sound effects in `assets/audio/` (original, WAV, about 320 KB in all) |
 
@@ -167,14 +176,16 @@ and run it, or drop a better file with the same name into `assets/audio/`.
 - Collisions are in track space (`TrackEntity.touches`), not Flame hitboxes.
 - Flame's camera only rolls and shakes the finished picture, so the background
   is drawn larger than the screen (`overscan`).
-- Holding steers (`SteeringInput`): a resting finger goes to its half of the
-  screen, a sliding one works like a joystick. Both go on until it lifts; the
-  finger does not set a place on the slope. Asked for by the user on 2026-12-17.
+- The sled follows the finger (`SteeringInput`, chosen by the user on
+  2026-12-19, "like Sled Surfers"): a sideways slide moves it as far
+  (`steerAcrossScreen` lateral units for a whole screen width), and it stays
+  where the finger stops. A finger held still does nothing. Bends no longer
+  push it outwards. It leans into a move at once and straightens up slowly.
+  This replaces hold-to-steer (half of the screen, joystick) of 2026-12-17.
 - Steering must feel immediate. On 2026-12-18 the user felt a delay; it came
-  from `steerHoldDelay` (0.12 s, now 0.04) and soft smoothing
-  (`steerResponsiveness` 9 -> 15, `snowGrip` 22 -> 32). Do not raise these
-  again without trying it on a phone. `GameSettings.steering` (0.7 to 1.4)
-  scales the sideways speed and the joystick radius.
+  from soft smoothing (`steerResponsiveness` 9 -> 15, `snowGrip` 22 -> 32).
+  Do not lower these again without trying it on a phone.
+  `GameSettings.steering` (0.7 to 1.4) scales how far a slide moves the sled.
 - Double tap jumps. It is detected from the drag callbacks on purpose: a tap
   recognizer would delay steering.
 - The snow beside the slope rises like a half-pipe (`Course.bankHeight`);
@@ -250,6 +261,11 @@ in memory; all art together is about 65 MB unpacked), old rooms cleared,
 `grow_surfers_game.dart` split into three files, cheaper stage 3 drawing
 (fewer draw calls, fewer far snow rows). The new database rules
 (`database.rules.json`) must be deployed for room creation to work.
+
+Done on 2026-12-19 (tests and rendered frames, not yet on a phone):
+characters and sleds to choose in races with friends; the sled follows the
+finger instead of hold-to-steer. The new rules
+(`look` up to 4, `sled`) must be deployed before this version is released.
 
 Next or open:
 

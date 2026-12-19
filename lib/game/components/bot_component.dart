@@ -47,10 +47,10 @@ class BotComponent extends RacerComponent {
   bool get inRace => _inRace;
 
   @override
-  String get creatureArt => matchRacer?.look.creature.spritePath ?? Art.rival;
+  String get creatureArt => matchRacer?.look.sheet ?? Art.rival;
 
   @override
-  String get sledArt => matchRacer == null ? Art.rivalSled : Art.friendsSled;
+  String get sledArt => matchRacer?.sledArt ?? Art.rivalSled;
 
   @override
   double get bodyScale =>
@@ -64,13 +64,13 @@ class BotComponent extends RacerComponent {
       : motion.speed(_speedKmh);
 
   @override
-  ({Offset knot, Offset tip}) get scarf =>
-      matchRacer?.look.creature.scarf ??
-      (knot: const Offset(0.62, 0.56), tip: const Offset(0.83, 0.62));
+  ({Offset knot, Offset tip}) get scarf => matchRacer == null
+      ? (knot: const Offset(0.62, 0.56), tip: const Offset(0.83, 0.62))
+      : Pose.sit.scarf;
 
   @override
   Pose? get pose {
-    if (!(matchRacer?.look.creature.hasPoses ?? false)) return null;
+    if (matchRacer == null) return null;
     if (motion.airborne && jumpHeight > 8) return Pose.air;
     final launch = FriendsMatch.equalPower.launchBoostKmh;
     final boosts =

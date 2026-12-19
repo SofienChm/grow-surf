@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/evolution_stage.dart';
+import '../models/friends_match.dart';
 import '../models/race_stage.dart';
 
 /// Paths of all game art, relative to `assets/images/`.
@@ -74,12 +75,21 @@ abstract final class Art {
     'sleds/sled_5.png',
   ];
 
-  /// Everyone's sled in a race with friends, in their own colour.
-  static const String friendsSled = 'sleds/sled_3.png';
   static const String rivalSled = 'sleds/sled_rival.png';
 
   /// Ten poses of the Baby, see [Pose]. Made by `tool/cut_player_sheet.py`.
   static const String babySheet = 'player/baby_sheet.png';
+
+  /// Characters and sleds that only races with friends use. They are loaded
+  /// for the racers of a race (see [GameSprites.useRacers]). Made by
+  /// `tool/cut_friends_art.py`.
+  static final List<String> racerOnly = [
+    for (final look in RacerLook.values)
+      if (look.sheet != babySheet) look.sheet,
+    for (final look in RacerLook.values)
+      for (final sled in look.sleds)
+        if (!sleds.contains(sled)) sled,
+  ];
 
   /// Full canvas too. They are bent while drawing, which looks rough if the
   /// picture is much larger than on screen.
@@ -221,6 +231,8 @@ enum Pose {
 
   final Offset knot;
   final Offset tip;
+
+  ({Offset knot, Offset tip}) get scarf => (knot: knot, tip: tip);
 }
 
 /// The art that only some stages use. Only the group of the stage on screen
@@ -363,28 +375,97 @@ class GameSprites {
           ];
           images.clear(path); // The large original is not needed any more.
         }),
-      images.load(Art.babySheet).then((image) async {
-        final side = image.width / _sheetColumns;
-        for (final pose in Pose.values) {
-          final frame = Rect.fromLTWH(
-            pose.index % _sheetColumns * side,
-            pose.index ~/ _sheetColumns * side,
-            side,
-            side,
-          );
-          _poses[pose] = [
-            for (final size in _creatureSizes)
-              await _shrink(image, frame, size),
-          ];
-        }
-        images.clear(Art.babySheet);
-      }),
+      _loadSheet(Art.babySheet),
       if (everything)
         for (final group in ArtGroup.values) useStage(_stageOf(group))
       else
         useStage(stage),
+      useRacers(everything ? Art.racerOnly.toSet() : _racersWanted),
     ]);
     if (everything) _wanted = ArtGroup.of(stage);
+  }
+
+  /// Cuts a sheet into its poses, in a few sizes.
+  Future<void> _loadSheet(String path) async {
+    final image = await _images.load(path);
+    final side = image.width / _sheetColumns;
+    final poses = <Pose, List<Image>>{};
+    for (final pose in Pose.values) {
+      final frame = Rect.fromLTWH(
+        pose.index % _sheetColumns * side,
+        pose.index ~/ _sheetColumns * side,
+        side,
+        side,
+      );
+      poses[pose] = [
+        for (final size in _creatureSizes) await _shrink(image, frame, size),
+      ];
+    }
+    _poses[path] = poses;
+    _images.clear(path); // The large original is not needed any more.
+  }
+
+  // ------------------------------------------- Art of a race with friends
+
+  final Map<String, Future<void>> _racerLoads = {};
+  final Set<String> _racersReady = {};
+  Set<String> _racersWanted = const {};
+
+  /// Whether all that [useRacers] asked for last can be drawn.
+  bool get racersReady => _racersWanted.every(_racersReady.contains);
+
+  /// Loads the characters and sleds in [paths] (from [Art.racerOnly]) and
+  /// frees the others. Completes when they are there.
+  Future<void> useRacers(Set<String> paths) {
+    paths = {
+      for (final path in paths)
+        if (Art.racerOnly.contains(path)) path,
+    };
+    _racersWanted = paths;
+    if (_firstLoad == null) return SynchronousFuture(null); // Done in [load].
+    if (!_keepsAll) {
+      for (final path in [..._racersReady]) {
+        if (!paths.contains(path)) _releaseRacer(path);
+      }
+    }
+    if (racersReady) return SynchronousFuture(null);
+    return Future.wait([
+      for (final path in paths)
+        _racerLoads[path] ??= _loadRacer(path).then((_) {
+          _racersReady.add(path);
+          if (!_racersWanted.contains(path) && !_keepsAll) {
+            _releaseRacer(path);
+          }
+        }),
+    ]);
+  }
+
+  Future<void> _loadRacer(String path) async {
+    try {
+      if (path.endsWith('_sheet.png')) {
+        await _loadSheet(path);
+      } else {
+        await _loadOne(path);
+      }
+    } catch (error) {
+      debugPrint('Could not load $path: $error');
+    }
+  }
+
+  void _releaseRacer(String path) {
+    if (!_racersReady.remove(path)) return; // Still loading: freed after.
+    _racerLoads.remove(path);
+    final poses = _poses.remove(path);
+    if (poses != null) {
+      for (final copies in poses.values) {
+        for (final copy in copies) {
+          copy.dispose();
+        }
+      }
+    } else {
+      _sprites.remove(path);
+      _images.clear(path);
+    }
   }
 
   static RaceStage _stageOf(ArtGroup group) =>
@@ -427,12 +508,13 @@ class GameSprites {
   static const List<int> _creatureSizes = [96, 192, 384];
   static const int _sheetColumns = 5;
   final Map<String, List<Image>> _creatures = {};
-  final Map<Pose, List<Image>> _poses = {};
+  final Map<String, Map<Pose, List<Image>>> _poses = {};
 
   /// The smallest copy that is still sharp when drawn [pixels] wide. With a
-  /// [pose] it comes from the pose sheet.
+  /// [pose], [path] is a pose sheet.
   Image creature(String path, double pixels, {Pose? pose}) {
-    final copies = pose == null ? _creatures[path]! : _poses[pose]!;
+    final copies = pose == null ? _creatures[path] : _poses[path]?[pose];
+    if (copies == null) return _missing(path).image;
     return copies.firstWhere(
       (copy) => copy.width >= pixels * 0.8,
       orElse: () => copies.last,

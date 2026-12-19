@@ -1,38 +1,64 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'evolution_stage.dart';
 import 'friends_room.dart';
 import 'player_profile.dart';
 import 'race_stage.dart';
 
-/// What a racer in a race with friends looks like. Only looks: everyone has
-/// the same power and the same size. Own characters can be added here later.
+/// Who a racer in a race with friends is. Only looks: everyone has the same
+/// power and the same size. Add new characters at the end, because rooms
+/// store the index.
 enum RacerLook {
-  blue('Blue', Color(0xFF4FA8E8)),
-  pink('Pink', Color(0xFFF277B5), hue: 130),
-  green('Green', Color(0xFF58C46A), hue: -75),
-  orange('Orange', Color(0xFFF59B42), hue: 190);
+  skritch('Skritch', Color(0xFF4FA8E8), 'baby'),
+  bunny('Bunny', Color(0xFFF277B5), 'bunny', hasScarf: false),
+  dino('Dino', Color(0xFF58C46A), 'dino', hasScarf: false),
+  spark('Spark', Color(0xFFF5C842), 'spark', hasScarf: false),
+  bear('Bear', Color(0xFFB0773F), 'bear', hasScarf: false);
 
-  const RacerLook(this.title, this.color, {this.hue = 0});
+  const RacerLook(this.title, this.color, this._name, {this.hasScarf = true});
 
   final String title;
 
   /// For the name, the race bar and the results.
   final Color color;
 
-  /// Degrees that the colours of the picture are turned by.
-  final double hue;
+  final String _name;
 
-  EvolutionStage get creature => EvolutionStage.all.first;
+  /// The scarf flutters. Only Skritch wears one.
+  final bool hasScarf;
+
+  /// Ten poses, see `Pose`. Relative to `assets/images/`.
+  String get sheet => 'player/${_name}_sheet.png';
+
+  /// The picture in the menu. A full asset path.
+  String get picture =>
+      'assets/images/player/${this == skritch ? 'skritch' : _name}_front.png';
+
+  /// The sleds to choose from, plain to best. Relative to `assets/images/`.
+  List<String> get sleds => [
+    for (var i = 1; i <= sledCount; i++)
+      this == skritch ? 'sleds/sled_$i.png' : 'sleds/${_name}_$i.png',
+  ];
+
+  static const int sledCount = 4;
 }
 
 /// One of the up to four racers.
 class MatchRacer {
-  const MatchRacer({required this.name, required this.look, this.id});
+  const MatchRacer({
+    required this.name,
+    required this.look,
+    this.sled = 0,
+    this.id,
+  });
 
   final String name;
   final RacerLook look;
+
+  /// Which of the look's [RacerLook.sleds].
+  final int sled;
+
+  String get sledArt => look.sleds[sled.clamp(0, RacerLook.sledCount - 1)];
 
   /// The friend's id in the room. Null for a bot.
   final String? id;
@@ -69,16 +95,23 @@ class FriendsMatch {
   factory FriendsMatch.withBots({
     required RaceStage stage,
     required int seed,
-    RacerLook look = RacerLook.blue,
+    RacerLook look = RacerLook.skritch,
+    int sled = 0,
   }) {
+    // Other characters each time, on other sleds.
     final others = RacerLook.values.where((other) => other != look).toList();
+    final skip = seed % others.length;
     const names = ['Pip', 'Momo', 'Zuzu'];
     final racers = [
       for (final (i, name) in names.indexed)
-        MatchRacer(name: name, look: others[i]),
+        MatchRacer(
+          name: name,
+          look: others[(skip + i) % others.length],
+          sled: (seed ~/ 7 + i) % RacerLook.sledCount,
+        ),
     ];
     const playerIndex = 1;
-    racers.insert(playerIndex, MatchRacer(name: 'You', look: look));
+    racers.insert(playerIndex, MatchRacer(name: 'You', look: look, sled: sled));
     return FriendsMatch(
       stage: stage,
       seed: seed,
@@ -113,6 +146,11 @@ class FriendsMatch {
   bool get isOnline => startAt != null;
 
   MatchRacer get player => racers[playerIndex];
+
+  /// The pictures this race needs beyond the ones always loaded.
+  Set<String> get art => {
+    for (final racer in racers) ...[racer.look.sheet, racer.sledArt],
+  };
 }
 
 /// One line of the ranking, during and after a race with friends.

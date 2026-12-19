@@ -57,7 +57,6 @@ abstract class RacerComponent extends PositionComponent
   MatchRacer? _matchRacer;
   set matchRacer(MatchRacer? racer) {
     _matchRacer = racer;
-    _tintPaint.colorFilter = _hueFilter(racer?.look.hue ?? 0);
     _nameTag?.dispose();
     _nameTag = null;
   }
@@ -89,7 +88,6 @@ abstract class RacerComponent extends PositionComponent
 
   double _sitTime = 0;
   Pose _leanPose = Pose.sit;
-  final Paint _tintPaint = Paint()..filterQuality = FilterQuality.medium;
   TextPainter? _nameTag;
 
   double get speedKmh;
@@ -98,6 +96,9 @@ abstract class RacerComponent extends PositionComponent
 
   /// The loose end of the scarf in the art, as fractions of the canvas.
   ({Offset knot, Offset tip}) get scarf;
+
+  /// False for characters without a scarf: nothing flutters then.
+  bool get hasScarf => matchRacer?.look.hasScarf ?? true;
 
   /// The picture to show, or null if this creature has only one.
   Pose? get pose => null;
@@ -154,9 +155,10 @@ abstract class RacerComponent extends PositionComponent
   void animate(double dt, {required double sideways}) {
     _time += dt;
     final view = game.perspective;
-    steering +=
-        ((sideways * 0.5).clamp(-1.0, 1.0) - steering) *
-        (1 - math.exp(-12 * dt));
+    // Leans into a move at once and straightens up slowly.
+    final wanted = (sideways * 0.5).clamp(-1.0, 1.0);
+    final rate = wanted.abs() > steering.abs() ? 12 : 4;
+    steering += (wanted - steering) * (1 - math.exp(-rate * dt));
 
     final slope = view.course.slope(travelled);
     final turn = view.course.curvature(travelled) / GameTuning.maxCurve;
@@ -224,21 +226,6 @@ abstract class RacerComponent extends PositionComponent
     tag.paint(canvas, Offset(-tag.width / 2, -tag.height));
   }
 
-  /// Turns all colours by [degrees], as bright as before.
-  static ColorFilter? _hueFilter(double degrees) {
-    if (degrees == 0) return null;
-    final angle = degrees * math.pi / 180;
-    final c = math.cos(angle), s = math.sin(angle);
-    const r = 0.213, g = 0.715, b = 0.072;
-    return ColorFilter.matrix([
-      r + c * (1 - r) - s * r, g - c * g - s * g, b - c * b + s * (1 - b), 0, 0,
-      r - c * r + s * 0.143, g + c * (1 - g) + s * 0.14, b - c * b - s * 0.283,
-      0, 0, //
-      r - c * r - s * (1 - r), g - c * g + s * g, b + c * (1 - b) + s * b, 0, 0,
-      0, 0, 0, 1, 0, //
-    ]);
-  }
-
   void _renderBody(Canvas canvas) {
     final high = jumpHeight;
     // The shadow shrinks as the racer rises.
@@ -274,11 +261,7 @@ abstract class RacerComponent extends PositionComponent
     canvas.scale((1 - _squash * 0.6) * distance, (1 + _squash) * distance);
 
     final flashes = _flash > 0 && (_flash * 14).floor().isEven;
-    final paint = flashes
-        ? _flashPaint
-        : matchRacer == null
-        ? _artPaint
-        : _tintPaint;
+    final paint = flashes ? _flashPaint : _artPaint;
     const bowl = Art.bowl;
     final width = _sledWidth / bowl.width;
     final height = _sledHeight / bowl.height;
@@ -359,7 +342,7 @@ abstract class RacerComponent extends PositionComponent
         // Scarf: waves run from the knot to the tip and grow on the way.
         final fromX = u - knot.dx, fromY = v - knot.dy;
         final s = (fromX * alongX + fromY * alongY) / length;
-        if (s > 0.15 && s < 1.6) {
+        if (hasScarf && s > 0.15 && s < 1.6) {
           final off = (fromX * alongY - fromY * alongX) / 0.09;
           final weight = math.min(s - 0.15, 1) * math.exp(-off * off);
           final wave = math.sin(beat - s * 3.2) * 0.07 * rush * weight;

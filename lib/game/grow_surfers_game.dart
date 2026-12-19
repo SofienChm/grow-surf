@@ -255,7 +255,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   }
 
   void _advanceRace(double dt) {
-    _touch.steer(dt);
+    _touch.steer();
     if (isRunning) player.advance(dt);
     for (final bot in bots) {
       if (bot.inRace) bot.advance(dt);
@@ -310,8 +310,8 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   Future<void> startRoomRace() => friends.startRace(track.newSeed());
 
   /// All stages are open here. What was won in the stages does not matter.
-  void changeMatch({RaceStage? stage, RacerLook? look}) =>
-      _withFriends.change(stage: stage, look: look);
+  void changeMatch({RaceStage? stage, RacerLook? look, int? sled}) =>
+      _withFriends.change(stage: stage, look: look, sled: sled);
 
   /// Back to the stages.
   void closeFriends() => _withFriends.close();
@@ -342,7 +342,8 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   void prepareLaunch() {
     if (_phase != GamePhase.home) return;
     if (!_withFriends.mayLaunch) return;
-    if (!sprites.isReady(_stage.value)) {
+    _useRacerArt(_withFriends.match.value);
+    if (!sprites.isReady(_stage.value) || !sprites.racersReady) {
       _launchWhenReady = true;
       return;
     }
@@ -368,11 +369,22 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     });
   }
 
+  /// Loads the characters and sleds of the friends race on screen, and
+  /// frees those of earlier ones.
+  void _useRacerArt(FriendsMatch? match) {
+    final loading = sprites.useRacers(match?.art ?? const {});
+    if (sprites.racersReady) return;
+    loading.then((_) {
+      if (sprites.racersReady && _launchWhenReady) prepareLaunch();
+    });
+  }
+
   void _resetTrack() {
     _touch.clear();
     _withFriends.resetRace();
     _useStageArt();
     final match = _withFriends.match.value;
+    _useRacerArt(match);
     if (match == null) {
       player
         ..matchRacer = null

@@ -186,30 +186,18 @@ abstract final class GameTuning {
   static const double boostPoseFrom = 0.3;
 
   // ------------------------------------------------------------ Steering
-  /// Lateral units per second while a side is held. The slope is about 4.6
-  /// wide.
-  static const double steerSpeed = 2.6;
+  /// Lateral units the sled moves when a finger slides across the whole
+  /// width of the screen. The slope is about 4.6 wide, so about three
+  /// quarters of the screen go from edge to edge.
+  static const double steerAcrossScreen = 6;
 
-  /// A resting finger steers after this many seconds, so that a tap of the
-  /// double tap for a jump hardly does. Short: every bit of it is felt as
-  /// delay (it was 0.12 until 2026-12-18, which felt slow).
-  static const double steerHoldDelay = 0.04;
-
-  /// A finger that slides: pixels until it steers, and until it steers fully.
-  static const double steerDeadZone = 5;
-  static const double steerRadius = 36;
-
-  /// How eagerly the sled heads for the place it is steered to. Also sets how
-  /// softly steering starts and stops, and how far it slides on after the
-  /// finger lifts (about steerSpeed / this, in lateral units).
+  /// How eagerly the sled heads for the place the finger moved it to. Also
+  /// sets how softly it starts and stops.
   static const double steerResponsiveness = 15;
 
   /// How fast it can change direction. Low means sliding.
   static const double snowGrip = 32;
   static const double iceGrip = 4;
-
-  /// How strongly turns push the player towards the outside.
-  static const double turnDrift = 2.6;
 
   // --------------------------------------------------------------- Banks
   /// The wall starts this far inside the edge and can be ridden this far out.

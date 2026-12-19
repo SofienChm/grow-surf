@@ -8,11 +8,15 @@ class RoomPlayer {
     required this.name,
     required this.look,
     required this.slot,
+    this.sled = 0,
   });
 
   final String id;
   final String name;
   final RacerLook look;
+
+  /// Which of the look's sleds, 0..3.
+  final int sled;
 
   /// Place at the start line, 0..3, kept from joining.
   final int slot;
@@ -26,6 +30,7 @@ class RoomPlayer {
       name: _name(json['name']),
       look: RacerLook.values[_index(look, RacerLook.values.length)],
       slot: slot is num ? slot.toInt() : 0,
+      sled: _index(json['sled'], RacerLook.sledCount),
     );
   }
 
@@ -33,9 +38,11 @@ class RoomPlayer {
     'name': name,
     'look': look.index,
     'slot': slot,
+    'sled': sled,
   };
 
-  MatchRacer get racer => MatchRacer(name: name, look: look, id: id);
+  MatchRacer get racer =>
+      MatchRacer(name: name, look: look, sled: sled, id: id);
 }
 
 /// One race in a room: who takes part, on which track, and when it starts.
@@ -119,7 +126,7 @@ class FriendsRoom {
     return slot;
   }
 
-  /// The first colour that nobody has, or [wanted] if it is free.
+  /// The first character that nobody has, or [wanted] if it is free.
   RacerLook freeLook(RacerLook wanted, {String? except}) {
     final taken = {
       for (final one in players)

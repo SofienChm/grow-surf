@@ -30,6 +30,9 @@
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12"
             },
             "look": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+            },
+            "sled": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
             },
             "slot": {
