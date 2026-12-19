@@ -40,12 +40,18 @@ abstract final class GameTuning {
   /// Seconds to pull back from the slingshot to the chase view.
   static const double pullBackSeconds = 1.1;
 
-  /// Seconds the camera lags behind the player.
-  static const double lateralLag = 0.16;
+  /// Share of the player's move across the slope that the camera follows.
+  /// Below 1 the sled visibly moves across the screen and stays there. At 1
+  /// (before 2026-12-19) the camera re-centred the sled after every slide,
+  /// which looked as if the sled was pulled back to the middle.
+  static const double cameraFollowShare = 0.5;
+
+  /// Seconds the camera lags behind that share of the move.
+  static const double lateralLag = 0.3;
 
   /// The player never gets further than this from the middle of the view, in
-  /// screen widths.
-  static const double maxLateralLag = 0.24;
+  /// screen widths, so the sled stays on screen at the edges of the slope.
+  static const double maxLateralLag = 0.34;
   static const double heightLag = 0.09;
   static const double yawLag = 0.22;
   static const double pitchLag = 0.25;

@@ -30,6 +30,12 @@ class GameSettings {
   ValueListenable<bool> get vibration => _vibration;
   final ValueNotifier<bool> _vibration = ValueNotifier(true);
 
+  /// Shows the steering numbers on the race screen, for tuning. Not saved.
+  ValueListenable<bool> get steeringNumbers => _steeringNumbers;
+  final ValueNotifier<bool> _steeringNumbers = ValueNotifier(false);
+
+  void setSteeringNumbers(bool on) => _steeringNumbers.value = on;
+
   Future<void> load() async {
     if (!_saves) return;
     try {

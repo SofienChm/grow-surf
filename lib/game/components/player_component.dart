@@ -80,6 +80,9 @@ class PlayerComponent extends RacerComponent {
   /// Speed across the slope, in lateral units per second.
   double get sideways => _sideways;
 
+  /// The place across the slope the finger moved the sled to.
+  double get targetLateral => _targetLateral;
+
   bool get isOnIce =>
       !isAirborne && game.perspective.course.isIce(travelled, lateral);
 

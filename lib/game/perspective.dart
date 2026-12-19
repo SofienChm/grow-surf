@@ -149,7 +149,7 @@ class Perspective {
     final lag = GameTuning.maxLateralLag * _width / _lateralUnit;
     _cameraLateral = follow(
       _cameraLateral,
-      lateral,
+      lateral * GameTuning.cameraFollowShare,
       GameTuning.lateralLag,
     ).clamp(lateral - lag, lateral + lag);
     var height = course.height(travelled);

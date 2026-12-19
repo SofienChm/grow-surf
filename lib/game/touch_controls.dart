@@ -39,7 +39,10 @@ class _TouchControls {
     _lastTap = null;
     _touchStart = game._clock;
     _touchMoved = 0;
-    if (game.isRunning) {
+    // Also a finger that lands before GO (a slingshot held for the start
+    // with friends): it steers as soon as the race runs, not only the next
+    // one. Moves before that still go to the slingshot, see [move].
+    if (game.isRunning || game.phase == GamePhase.aiming) {
       _steering.press(event.pointerId);
     }
     if (!game.isRunning || lastTap == null) return;

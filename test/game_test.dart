@@ -226,7 +226,19 @@ void main() {
       for (var i = 0; i < 120; i++) {
         view.update(_frame, lateral: 1, pulledBack: true);
       }
-      expect(view.cameraLateral, closeTo(1, 0.01));
+      // It follows only part of the way, so a sled that moved across the
+      // slope stays there on screen instead of being put back in the middle.
+      expect(view.cameraLateral, closeTo(GameTuning.cameraFollowShare, 0.01));
+      final offCentre = view.screenX(1, 0) - view.width / 2;
+      expect(offCentre, greaterThan(view.width * 0.15));
+      // At the edge of the slope it is still well inside the screen.
+      for (var i = 0; i < 120; i++) {
+        view.update(_frame, lateral: 2.6, pulledBack: true);
+      }
+      expect(
+        view.screenX(2.6, 0) - view.width / 2,
+        lessThanOrEqualTo(view.width * GameTuning.maxLateralLag + 0.5),
+      );
     });
 
     test('things behind a hill are hidden', () {
@@ -1678,6 +1690,31 @@ void main() {
       expect(game.match.value!.startAt, friends.room.value!.race!.startAt);
     });
 
+    testWidgets('a finger put down before GO steers once the race runs', (
+      tester,
+    ) async {
+      final (game, friends) = await openRoom(tester);
+      await tester.tap(find.text('START RACE'));
+      await tester.pump();
+      await tester.dragFrom(const Offset(206, 720), _fullPull);
+      await tester.pump();
+      expect(game.phase, GamePhase.aiming, reason: 'the shot waits for GO');
+      final finger = await tester.startGesture(const Offset(300, 600));
+      while (game.phase == GamePhase.aiming) {
+        step(game, friends);
+      }
+      for (var i = 0; i < 20; i++) {
+        step(game, friends);
+      }
+      final before = game.player.lateral;
+      await finger.moveBy(const Offset(-100, 0));
+      for (var i = 0; i < 30; i++) {
+        step(game, friends);
+      }
+      expect(game.player.lateral, lessThan(before - 0.5));
+      await finger.up();
+    });
+
     testWidgets('who leaves is not waited for', (tester) async {
       final (game, friends) = await openRoom(tester);
       await tester.tap(find.text('START RACE'));
@@ -1954,16 +1991,19 @@ void main() {
       expect(again.vibration.value, isFalse);
     });
 
-    testWidgets('the settings screen has both switches', (tester) async {
+    testWidgets('the settings screen has all three switches', (tester) async {
       final game = await _pumpGame(tester);
       game.openSettings();
       await tester.pump();
-      await tester.tap(find.byType(Switch).first);
+      await tester.tap(find.byType(Switch).at(0));
       await tester.pump();
       expect(game.settings.sound.value, isFalse);
-      await tester.tap(find.byType(Switch).last);
+      await tester.tap(find.byType(Switch).at(1));
       await tester.pump();
       expect(game.settings.vibration.value, isFalse);
+      await tester.tap(find.byType(Switch).at(2));
+      await tester.pump();
+      expect(game.settings.steeringNumbers.value, isTrue);
     });
   });
 

@@ -186,6 +186,11 @@ and run it, or drop a better file with the same name into `assets/audio/`.
   from soft smoothing (`steerResponsiveness` 9 -> 15, `snowGrip` 22 -> 32).
   Do not lower these again without trying it on a phone.
   `GameSettings.steering` (0.7 to 1.4) scales how far a slide moves the sled.
+- The camera follows only half of the sled's move across the slope
+  (`cameraFollowShare`, 2026-12-19): at 1 it re-centred the sled after every
+  slide, which the user felt as "pulled back to the middle". A finger put
+  down before GO steers once the race runs. Settings has an unsaved
+  "Steering numbers" switch that shows the live steering values in the HUD.
 - Double tap jumps. It is detected from the drag callbacks on purpose: a tap
   recognizer would delay steering.
 - The snow beside the slope rises like a half-pipe (`Course.bankHeight`);

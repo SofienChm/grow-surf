@@ -39,6 +39,11 @@ class SettingsOverlay extends StatelessWidget {
               if (on) game.feedback.buzz(Buzz.medium);
             },
           ),
+          _OnOff(
+            label: 'Steering numbers',
+            value: game.settings.steeringNumbers,
+            onChanged: game.settings.setSteeringNumbers,
+          ),
           FilledButton(
             onPressed: game.closeSettings,
             child: const Text('Done'),

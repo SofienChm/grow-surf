@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../game/grow_surfers_game.dart';
 import '../../models/friends_match.dart';
@@ -31,6 +32,13 @@ class HudOverlay extends StatelessWidget {
                   : game.progression.profile.value.bestDistance /
                         stats.raceLength,
             ),
+          ),
+        ),
+        IgnorePointer(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: game.settings.steeringNumbers,
+            builder: (_, on, _) =>
+                on ? _SteeringNumbers(game: game) : const SizedBox.shrink(),
           ),
         ),
         SafeArea(
@@ -358,4 +366,56 @@ class _GaugePainter extends CustomPainter {
   @override
   bool shouldRepaint(_GaugePainter old) =>
       old.speedKmh != speedKmh || old.boost != boost;
+}
+
+/// Live steering numbers for tuning on a phone (Settings, "Steering numbers").
+/// Lateral units: 0 is the middle of the slope, the edge is about 2.3.
+class _SteeringNumbers extends StatefulWidget {
+  const _SteeringNumbers({required this.game});
+
+  final GrowSurfersGame game;
+
+  @override
+  State<_SteeringNumbers> createState() => _SteeringNumbersState();
+}
+
+class _SteeringNumbersState extends State<_SteeringNumbers>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) => setState(() {}))..start();
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = widget.game.player;
+    final view = widget.game.perspective;
+    final onScreen =
+        (view.screenX(player.lateral, 0) - view.width / 2) / view.width;
+    String f(double value) => value.toStringAsFixed(2).padLeft(6);
+    return Align(
+      alignment: const Alignment(-0.95, 0.45),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        color: Colors.black54,
+        child: Text(
+          'target   ${f(player.targetLateral)}\n'
+          'x        ${f(player.lateral)}\n'
+          'speed x  ${f(player.sideways)}\n'
+          'lean     ${f(player.steering)}\n'
+          'camera x ${f(view.cameraLateral)}\n'
+          'screen   ${f(onScreen)}\n'
+          'edge     ${f(view.course.halfWidth(player.travelled))}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontFamily: 'monospace',
+          ),
+        ),
+      ),
+    );
+  }
 }
