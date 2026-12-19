@@ -1065,10 +1065,11 @@ void main() {
     expect(input.take(), 0);
   });
 
-  testWidgets('a double tap jumps, single taps and steering do not', (
+  testWidgets('a swipe up jumps; taps, slides and slow moves do not', (
     tester,
   ) async {
     final game = await _startGame(tester);
+    game.track.useOnly(const []);
     void wait(double seconds) {
       for (var t = 0.0; t < seconds; t += _frame) {
         game.update(_frame);
@@ -1077,27 +1078,51 @@ void main() {
 
     const spot = Offset(206, 600);
     wait(0.5);
-    await tester.tapAt(spot);
-    wait(0.5); // Too slow for a double tap.
-    await tester.tapAt(spot);
-    wait(0.5);
-    expect(game.player.isAirborne, isFalse);
-
     for (var i = 0; i < 2; i++) {
-      await tester.dragFrom(spot, const Offset(40, 0));
+      await tester.tapAt(spot);
       wait(0.1);
     }
+    await tester.dragFrom(spot, const Offset(80, -30)); // Mostly sideways.
+    wait(0.1);
+    final slow = await tester.startGesture(spot);
+    wait(0.5);
+    await slow.moveBy(const Offset(0, -120)); // Too slow for a swipe.
+    await slow.up();
+    wait(0.1);
+    await tester.dragFrom(spot, const Offset(0, 120)); // Down on the snow.
+    wait(0.1);
     expect(game.player.isAirborne, isFalse);
 
-    wait(0.5);
-    await tester.tapAt(spot);
-    wait(0.1);
-    await tester.tapAt(spot);
+    await tester.dragFrom(spot, const Offset(10, -120));
     expect(game.player.isAirborne, isTrue);
     wait(GameTuning.hopSeconds / 2);
     expect(game.player.jumpHeight, greaterThan(GameTuning.groundClearance));
-    wait(GameTuning.hopSeconds);
+    // The slope may fall away below the jump, so it can last a bit longer.
+    for (var t = 0.0; t < 2 && game.player.isAirborne; t += _frame) {
+      game.update(_frame);
+    }
     expect(game.player.isAirborne, isFalse);
+  });
+
+  testWidgets('a swipe down in the air lands at once', (tester) async {
+    final game = await _startGame(tester);
+    game.track.useOnly(const []);
+    const spot = Offset(206, 600);
+    for (var t = 0.0; t < 0.5; t += _frame) {
+      game.update(_frame);
+    }
+    await tester.dragFrom(spot, const Offset(0, -120));
+    for (var t = 0.0; t < GameTuning.hopSeconds / 2; t += _frame) {
+      game.update(_frame);
+    }
+    expect(game.player.jumpHeight, greaterThan(GameTuning.groundClearance));
+    await tester.dragFrom(spot, const Offset(0, 120));
+    var seconds = 0.0;
+    while (game.player.isAirborne) {
+      game.update(_frame);
+      seconds += _frame;
+    }
+    expect(seconds, lessThan(GameTuning.hopSeconds / 4));
   });
 
   testWidgets('the Baby changes pose with what happens', (tester) async {

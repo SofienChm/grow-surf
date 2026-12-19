@@ -89,6 +89,17 @@ class SledMotion {
     verticalSpeed += speed;
   }
 
+  /// Falls back to the snow at once. Does nothing on the snow.
+  void dive() {
+    if (!airborne) return;
+    _liftedBySnow = false;
+    verticalSpeed = math.min(
+      verticalSpeed,
+      _lastGroundRate - GameTuning.diveSpeed,
+    );
+    gravity = math.max(gravity, GameTuning.diveGravity);
+  }
+
   /// Sets the gravity so that the sled comes down after [seconds] on snow that
   /// is [rise] design units higher than the snow below it now.
   void aim({required double seconds, required double rise}) {

@@ -109,7 +109,7 @@ coins, each player picks a character (the user will draw them later).
 | `app.dart` | App widget, creates the services, registers overlays |
 | `game/grow_surfers_game.dart` | `GamePhase` flow, race loop, stages, overlay switching |
 | `game/friends_race.dart` | Part of the game library: race with friends (match, rooms, pings, finish times) |
-| `game/touch_controls.dart` | Part of the game library: slingshot pull, steering, double tap |
+| `game/touch_controls.dart` | Part of the game library: slingshot pull, steering, swipes |
 | `game/game_tuning.dart` | All numbers: camera, track, speed, grip, banks, air |
 | `game/course.dart` | Seeded endless list of 2 m segments: curve, height, width, ice, ramps, biomes |
 | `game/stage_theme.dart` | Looks and camera of each stage: sky, fog, view distance, backdrop layers |
@@ -191,8 +191,12 @@ and run it, or drop a better file with the same name into `assets/audio/`.
   slide, which the user felt as "pulled back to the middle". A finger put
   down before GO steers once the race runs. Settings has an unsaved
   "Steering numbers" switch that shows the live steering values in the HUD.
-- Double tap jumps. It is detected from the drag callbacks on purpose: a tap
-  recognizer would delay steering.
+- Swipe up jumps, swipe down in the air dives back to the snow (chosen by
+  the user on 2026-12-19, replaces the double tap). A swipe is a quick,
+  mostly vertical move (`swipeDistance`, `swipeTime`, `swipeUpright`), one
+  per touch; its sideways part still steers. It is detected from the drag
+  callbacks on purpose: a separate recognizer would delay steering. A dive
+  also cancels a stage 3 ramp's planned flight (`RampPlan`).
 - The snow beside the slope rises like a half-pipe (`Course.bankHeight`);
   `project` already includes it.
 - `assets/images/inspiration/` (target look) and `needs/` (user's originals)
@@ -277,10 +281,10 @@ Next or open:
 - **Music** for the menu and the race, with its own switch in settings.
   Must be original or properly licensed. Sound effects and vibration are
   done (see "Sound and vibration").
-- **Tutorial for the first race.** Today only "Double tap to jump" is shown.
+- **Tutorial for the first race.** Today only "Swipe up to jump, down to land" is shown.
   Teach in the first run, step by step, with short hints that wait for the
-  player: pull back the slingshot, hold left or right half to steer (or
-  slide the finger), double tap to jump, crystals and ramps give speed. Save
+  player: pull back the slingshot, slide the finger to steer,
+  swipe up to jump, swipe down to land, crystals and ramps give speed. Save
   that it was done, so it is shown once. Also consider letting the first
   race be easy to win, because losing the first runs on purpose may make new
   players quit.

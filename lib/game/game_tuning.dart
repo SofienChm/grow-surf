@@ -224,7 +224,7 @@ abstract final class GameTuning {
   static const double gravity = 1300;
   static const double rampTakeOff = 820;
 
-  /// The player's own jump (double tap) is lower than a ramp's.
+  /// The player's own jump (swipe up) is lower than a ramp's.
   static const double hopTakeOff = 455;
   static const double hopSeconds = 2 * hopTakeOff / gravity;
 
@@ -241,16 +241,21 @@ abstract final class GameTuning {
   static const double airTimeFrom = 0.35;
   static const double airCoinsPerSecond = 10;
 
+  /// Swipe down in the air: the sled falls at least this fast at once, with
+  /// this much gravity, so that it lands in about a fifth of a second.
+  static const double diveSpeed = 900;
+  static const double diveGravity = 4000;
+
   /// Landing from this fall speed counts as hard.
   static const double hardLanding = 420;
 
   // --------------------------------------------------------------- Touch
-  /// Longest press that counts as a tap, and longest pause between two taps.
-  static const double tapTime = 0.25;
-  static const double doubleTapPause = 0.3;
-
-  /// Finger movement in pixels that makes it no tap any more.
-  static const double tapSlop = 18;
+  /// A swipe moves at least this far up or down, in screen heights, within
+  /// [swipeTime] seconds of the touch, and this many times as far up or down
+  /// as sideways. Slower or flatter moves only steer.
+  static const double swipeDistance = 0.05;
+  static const double swipeTime = 0.3;
+  static const double swipeUpright = 1.2;
 
   // ----------------------------------------------------------- Slingshot
   /// Longest pull, as a fraction of the screen height.

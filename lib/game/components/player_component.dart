@@ -69,10 +69,7 @@ class PlayerComponent extends RacerComponent {
   @override
   String get sledArt =>
       matchRacer?.sledArt ??
-      Art.sleds[math.min(
-          (_profile.sledLevel - 1) ~/ 4,
-          Art.sleds.length - 1,
-        )];
+      Art.sleds[math.min((_profile.sledLevel - 1) ~/ 4, Art.sleds.length - 1)];
 
   bool get isStumbling => _stumbleLeft > 0;
   bool get isAirborne => motion.airborne;
@@ -157,6 +154,14 @@ class PlayerComponent extends RacerComponent {
     motion.takeOff(GameTuning.hopTakeOff, sameEverywhere: true);
     kickSquash(3);
     game.playerSpray.burst(14);
+  }
+
+  /// Swipe down: back to the snow at once, also out of a ramp's flight.
+  void dive() {
+    if (!isAirborne) return;
+    _landAt = null; // The ramp's plan would slow the fall again.
+    motion.dive();
+    kickSquash(2);
   }
 
   /// Advances the simulation. Only called while the race is running.

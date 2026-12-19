@@ -1,24 +1,25 @@
 part of 'grow_surfers_game.dart';
 
 /// Turns touches into the player's actions: the slingshot pull while aiming,
-/// steering and the double tap jump while racing.
+/// steering and swipes while racing.
 ///
-/// Flame reports every touch as a drag, also one that does not move. Double
-/// taps are found here by hand, because a separate tap recognizer would make
-/// steering wait until it knows that a touch is not a tap.
+/// A quick flick up jumps, a quick flick down in the air dives back to the
+/// snow. Swipes are found here by hand from the drag callbacks, because a
+/// separate recognizer would make steering wait until it knows what a touch
+/// is. The sideways part of a swipe still steers.
 class _TouchControls {
   _TouchControls(this.game);
 
   final GrowSurfersGame game;
   final SteeringInput _steering = SteeringInput();
 
-  double _touchStart = 0;
-  double _touchMoved = 0;
-  double? _lastTap;
+  /// Fingers that may still become a swipe: when they touched down and how
+  /// far they moved since. A finger leaves once it swiped or took too long.
+  final Map<int, ({double since, double dx, double dy})> _swipes = {};
 
   /// Forgets all fingers, for example at a pause or a new race.
   void clear() {
-    _lastTap = null;
+    _swipes.clear();
     _steering.clear();
   }
 
@@ -35,28 +36,22 @@ class _TouchControls {
   }
 
   void start(DragStartEvent event) {
-    final lastTap = _lastTap;
-    _lastTap = null;
-    _touchStart = game._clock;
-    _touchMoved = 0;
     // Also a finger that lands before GO (a slingshot held for the start
     // with friends): it steers as soon as the race runs, not only the next
     // one. Moves before that still go to the slingshot, see [move].
     if (game.isRunning || game.phase == GamePhase.aiming) {
       _steering.press(event.pointerId);
     }
-    if (!game.isRunning || lastTap == null) return;
-    if (game._clock - lastTap <= GameTuning.doubleTapPause) {
-      game.player.hop();
-      _touchMoved = double.infinity; // A third tap starts a new pair.
+    if (game.isRunning) {
+      _swipes[event.pointerId] = (since: game._clock, dx: 0, dy: 0);
     }
   }
 
   void move(DragUpdateEvent event) {
     final delta = event.canvasDelta;
-    _touchMoved += delta.length;
     if (game.isRunning) {
       _steering.move(event.pointerId, delta.x);
+      _checkSwipe(event.pointerId, delta.x, delta.y);
     } else if (game.phase == GamePhase.aiming) {
       final pull = game.player.pull;
       final maxPull = game._maxPull;
@@ -68,12 +63,32 @@ class _TouchControls {
     }
   }
 
+  /// A quick move that goes mostly up or down is a swipe. [dy] is positive
+  /// downwards.
+  void _checkSwipe(int pointer, double dx, double dy) {
+    final swipe = _swipes[pointer];
+    if (swipe == null) return;
+    if (game._clock - swipe.since > GameTuning.swipeTime) {
+      _swipes.remove(pointer); // Too slow: only steering.
+      return;
+    }
+    final moved = (since: swipe.since, dx: swipe.dx + dx, dy: swipe.dy + dy);
+    _swipes[pointer] = moved;
+    final far =
+        moved.dy.abs() >= GameTuning.swipeDistance * game.perspective.height;
+    final upright = moved.dy.abs() >= moved.dx.abs() * GameTuning.swipeUpright;
+    if (!far || !upright) return;
+    _swipes.remove(pointer); // One swipe per touch.
+    if (moved.dy < 0) {
+      game.player.hop();
+    } else {
+      game.player.dive();
+    }
+  }
+
   void end(DragEndEvent event) {
     _steering.release(event.pointerId);
-    final wasTap =
-        _touchMoved < GameTuning.tapSlop &&
-        game._clock - _touchStart <= GameTuning.tapTime;
-    if (game.isRunning && wasTap) _lastTap = game._clock;
+    _swipes.remove(event.pointerId);
     if (game.phase == GamePhase.aiming) game._launch();
   }
 

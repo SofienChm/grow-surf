@@ -40,10 +40,10 @@ class LaunchOverlay extends StatelessWidget {
                   child: GameText('Pull back, aim and release!', size: 21),
                 ),
                 const FittedBox(
-                  child: GameText('In the race: hold left or right', size: 16),
+                  child: GameText('In the race: slide left or right', size: 16),
                 ),
                 const FittedBox(
-                  child: GameText('Double tap to jump', size: 16),
+                  child: GameText('Swipe up to jump, down to land', size: 16),
                 ),
                 ValueListenableBuilder<double>(
                   valueListenable: game.launchPower,
