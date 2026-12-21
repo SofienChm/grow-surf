@@ -20,6 +20,15 @@ enum Biome {
   ledge,
   cliff,
   downtown,
+
+  // Stage 4, in this order.
+  ashField,
+  lavaRiver,
+  basaltWoods,
+  snowballGully,
+  craterRim,
+  lanternCanyon,
+  hotSprings,
 }
 
 /// One short slice of the slope, described at its near edge.
@@ -98,8 +107,11 @@ class Course {
   StageTheme _theme = StageTheme.of(RaceStage.slope);
 
   /// Null if the stage is made of random pieces.
-  StageLayout? get layout =>
-      _stage == RaceStage.city ? StageLayout.snowCity : null;
+  StageLayout? get layout => switch (_stage) {
+    RaceStage.city => StageLayout.snowCity,
+    RaceStage.volcano => StageLayout.volcanoValley,
+    _ => null,
+  };
   bool get isStreet => _stage == RaceStage.street;
 
   double get _end => _segments.length * _step;
@@ -417,6 +429,13 @@ class Course {
 
   bool isIce(double at, double lateral) =>
       (lateral - iceCentre(at)).abs() < iceHalfWidth(at);
+
+  /// The lava pools across the way, in metres from the start line.
+  List<({double from, double to})> get lava =>
+      layout?.lavaDistances ?? const [];
+
+  /// Whether glowing lava lies across the way at [at].
+  bool isLava(double at) => lava.any((pool) => at >= pool.from && at < pool.to);
 
   static const List<Biome> _slopeBiomes = [
     Biome.forest,

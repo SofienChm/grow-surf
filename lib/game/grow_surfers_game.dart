@@ -19,6 +19,7 @@ import '../services/progression_service.dart';
 import '../services/settings_service.dart';
 import 'components/bot_component.dart';
 import 'components/fog_painter.dart';
+import 'components/giant_snowball_component.dart';
 import 'components/player_component.dart';
 import 'components/racer_component.dart';
 import 'components/scenery_component.dart';
@@ -94,6 +95,9 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   final FogPainter fogPainter = FogPainter();
   final TrackBackgroundComponent _background = TrackBackgroundComponent();
   final SceneryComponent scenery = SceneryComponent();
+
+  /// Stage 4 only.
+  final GiantSnowballComponent snowball = GiantSnowballComponent();
   late final SnowSprayComponent playerSpray = SnowSprayComponent(player);
   late final List<SnowSprayComponent> _botSprays = [
     for (final bot in bots)
@@ -151,6 +155,11 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
 
   /// Seconds until GO in a room race; 0 from GO on.
   ValueListenable<int> get countdown => _withFriends.countdown;
+
+  /// Seconds since GO in a race with friends: the server's clock in a room,
+  /// so the same on every phone. Things that move by themselves (the giant
+  /// snowball of stage 4) follow it.
+  double get raceSeconds => _withFriends.raceTime;
 
   /// The abilities in the current race: bought ones in the stages, the same
   /// for everyone with friends.
@@ -217,6 +226,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       player,
       playerSpray,
       ..._botSprays,
+      snowball,
       SnowfallComponent(),
     ]);
     await camera.viewport.add(StickComponent());
@@ -339,7 +349,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   /// Changes the stage, with its own progress, and shows it behind the menu.
   void selectStage(RaceStage stage) {
     if (_phase != GamePhase.home || stage == _stage.value) return;
-    if (_withFriends.isOn) return;
+    if (_withFriends.isOn || stage.friendsOnly) return;
     if (!progression.isUnlocked(stage)) return;
     _stage.value = stage;
     progression.selectStage(stage);
@@ -409,6 +419,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     }
     _background.reset();
     scenery.reset();
+    snowball.reset();
     playerSpray.reset();
     for (final spray in _botSprays) {
       spray.reset();

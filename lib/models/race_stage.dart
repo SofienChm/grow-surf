@@ -1,4 +1,6 @@
-/// The places to race in. Chosen on the home menu.
+/// The places to race in. Chosen on the home menu, or in the friends menu.
+///
+/// Rooms store the index: add new stages at the end only.
 enum RaceStage {
   /// The winding mountain slope.
   slope('STAGE 1', 'Snowy slope', raceLength: 1200),
@@ -7,13 +9,18 @@ enum RaceStage {
   street('STAGE 2', 'Snowy street', raceLength: 1200),
 
   /// A long way down from the mountains into the city, with huge jumps.
-  city('STAGE 3', 'Snow City', raceLength: 2300, unlockedBy: street);
+  city('STAGE 3', 'Snow City', raceLength: 2300, unlockedBy: street),
+
+  /// A valley between volcanoes, with a lava river and a giant snowball.
+  /// Only in races with friends.
+  volcano('STAGE 4', 'Volcano Valley', raceLength: 2000, friendsOnly: true);
 
   const RaceStage(
     this.title,
     this.place, {
     required this.raceLength,
     this.unlockedBy,
+    this.friendsOnly = false,
   });
 
   final String title;
@@ -24,4 +31,13 @@ enum RaceStage {
 
   /// Closed until one race is won in this stage. Null if always open.
   final RaceStage? unlockedBy;
+
+  /// Not on the home menu: no coins, no upgrades, nothing saved.
+  final bool friendsOnly;
+
+  /// The stages of the home menu, each with its own saved progress.
+  static final List<RaceStage> solo = [
+    for (final stage in values)
+      if (!stage.friendsOnly) stage,
+  ];
 }

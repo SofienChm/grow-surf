@@ -173,7 +173,8 @@ class BotComponent extends RacerComponent {
         ? target
         : moved + gap * math.min(1, dt * GameTuning.remoteCatchUp);
     final step =
-        (ping.lateral - lateral) * math.min(1, dt * GameTuning.remoteSideCatchUp);
+        (ping.lateral - lateral) *
+        math.min(1, dt * GameTuning.remoteSideCatchUp);
     lateral += step;
     motion
       ..height = ping.height

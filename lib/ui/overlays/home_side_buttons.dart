@@ -117,6 +117,7 @@ class StageTiles extends StatelessWidget {
     RaceStage.slope => Art.pine,
     RaceStage.street => Art.car,
     RaceStage.city => Art.houseStation,
+    RaceStage.volcano => Art.volcanoSmall, // Not on the home menu.
   };
 
   @override
@@ -127,7 +128,7 @@ class StageTiles extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 2,
         children: [
-          for (final stage in RaceStage.values) _tile(stage, stage == current),
+          for (final stage in RaceStage.solo) _tile(stage, stage == current),
         ],
       ),
     );

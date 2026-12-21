@@ -104,12 +104,13 @@ class SavedProgressionService extends InMemoryProgressionService {
     RaceStage.slope => '',
     RaceStage.street => 'street.',
     RaceStage.city => 'city.',
+    RaceStage.volcano => 'volcano.', // Never saved: friends only.
   };
 
   @override
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    for (final stage in RaceStage.values) {
+    for (final stage in RaceStage.solo) {
       int read(String key, int start) =>
           prefs.getInt(_prefix(stage) + key) ?? start;
       _profiles[stage] = PlayerProfile(
@@ -126,6 +127,7 @@ class SavedProgressionService extends InMemoryProgressionService {
 
   @override
   Future<void> save(RaceStage stage, PlayerProfile profile) async {
+    if (stage.friendsOnly) return;
     final prefs = await SharedPreferences.getInstance();
     Future<void> write(String key, int value) =>
         prefs.setInt(_prefix(stage) + key, value);

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' hide BoxShape;
 
+import '../../models/race_stage.dart';
 import '../game_tuning.dart';
 import '../course.dart';
 import '../game_sprites.dart';
@@ -11,6 +12,7 @@ import '../../ui/game_style.dart';
 import 'fog_painter.dart';
 
 part 'city_scenery.dart';
+part 'volcano_scenery.dart';
 
 /// Trees, houses, windmills, presents and more on both sides of the slope.
 ///
@@ -84,7 +86,10 @@ class SceneryComponent extends Component
     final course = game.perspective.course;
     final end = travelled + course.theme.sceneryDepth;
     if (course.layout != null) {
-      if (_fillCity(end)) {
+      final added = course.stage == RaceStage.volcano
+          ? _fillVolcano(end)
+          : _fillCity(end);
+      if (added) {
         _props.sort((a, b) => a.distance.compareTo(b.distance));
       }
       return;
@@ -300,14 +305,16 @@ class SceneryComponent extends Component
       }
       canvas.translate(ground.dx, ground.dy);
       // The light comes from the left, so shadows fall to the right.
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(width * 0.14, 0),
-          width: width * 1.1,
-          height: width * 0.16,
-        ),
-        _shadow,
-      );
+      if (prop.kind != _PropKind.bridge) {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(width * 0.14, 0),
+            width: width * 1.1,
+            height: width * 0.16,
+          ),
+          _shadow,
+        );
+      }
       if (prop.mirrored) canvas.scale(-1, 1);
       final target = Rect.fromLTWH(-width / 2, -height, width, height);
       final sprite = game.sprites.variant(prop.kind.art, prop.variant);
@@ -417,6 +424,17 @@ enum _PropKind {
   truck(Art.truck, 320),
   lamp(Art.streetLamp, 110),
   hydrant(Art.hydrant, 66),
+
+  // Stage 4.
+  birch(Art.birch, 170),
+  volcano(Art.volcanoSmall, 1100),
+  basaltRock(Art.basalt, 220),
+  mossRock(Art.mossRock, 190),
+  lanternPost(Art.lanternPost, 80),
+  hotSpring(Art.hotSpring, 420),
+
+  /// Over the way, as wide as the canyon (see [_Prop.width]).
+  bridge(Art.bridge, 0),
 
   /// Drawn as a box with the picture in [_Prop.art].
   box('', 0);

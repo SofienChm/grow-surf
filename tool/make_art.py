@@ -80,6 +80,80 @@ def stage3():
     draw('house_station',768,640,station); draw('house_blue',640,640,house('#6fb1e0','#4f8dbd','#f4f7fb')); draw('house_teal',640,640,house('#48b3a4','#34897e','#e98a3c'))
     draw('tree_round',512,512,tree); draw('rock_snow',512,400,rock); draw('car_buried',640,448,car); draw('bus',768,640,bus); draw('street_lamp',256,768,lamp)
 if 'stage3' in only: stage3(); sys.exit()
+
+# ---------- stage 4 stand-ins: python tool/make_art.py <any folder> stage4
+# Plain shapes with the names from STAGE4_VOLCANO_VALLEY.md, part B. Never
+# overwrites a file, so the user's art (made by tool/cut_stage4.py) stays.
+def stage4():
+    from PIL import ImageDraw
+    os.makedirs(G+'stage4',exist_ok=True); r=random.Random(4); W='#f6faff'; ROCK='#3d3a42'; DARK='#2a272e'; LAVA='#ff7a1a'
+    def draw(name,w,h,paint,bg=None):
+        f=G+'stage4/'+name+'.png'
+        if os.path.exists(f): return
+        im=Image.new('RGBA',(w,h),bg or (0,0,0,0)); paint(ImageDraw.Draw(im),w,h); im.save(f,optimize=True); print(name)
+    def cone(d,x,base,w,h,snow=True):
+        d.polygon([(x-w/2,base),(x-w*.09,base-h),(x+w*.09,base-h),(x+w/2,base)],fill=ROCK)
+        d.polygon([(x,base-h),(x+w*.09,base-h),(x+w/2,base),(x+w*.12,base)],fill=DARK)
+        if snow: d.polygon([(x-w*.36,base-h*.28),(x-w*.2,base-h*.6),(x-w*.12,base-h*.34),(x-w*.02,base-h*.5),(x+w*.06,base-h*.3),(x+w*.3,base-h*.3),(x+w*.42,base-h*.16),(x-w*.44,base-h*.12)],fill=W)
+        d.polygon([(x-w*.09,base-h),(x+w*.09,base-h),(x+w*.05,base-h*.9),(x-w*.05,base-h*.9)],fill=LAVA)
+        d.line([(x+w*.03,base-h*.92),(x+w*.1,base-h*.6),(x+w*.06,base-h*.45)],fill=LAVA,width=max(3,int(w*.025)))
+    def volcanoes(d,w,h):
+        for i in range(9): x=i*w/8+r.uniform(-40,40); q=r.uniform(.35,.6); d.polygon([(x-260,h),(x,h*(1-q)),(x+260,h)],fill=r.choice(['#7f8aa0','#8b96ab','#737f96']))
+        for x,q in ((w*.3,.85),(w*.72,.7)):
+            cone(d,x,h,w*.32,h*q)
+            for k in range(5): d.ellipse([x-30-k*14,h*(1-q)-60-k*38,x+30+k*14,h*(1-q)-10-k*30],fill=(150,150,160,max(40,200-k*40)))
+    def woods(d,w,h):
+        d.rectangle([0,h*.6,w,h],fill='#e9eef4')
+        x=0
+        while x<w:
+            q=r.uniform(.2,.55); d.rectangle([x+8,h*(1-q*.6),x+12,h],fill='#e6e6e6'); d.ellipse([x,h*(1-q),x+20,h*(1-q*.45)],fill=r.choice(['#b6c98a','#c4d39a','#a9bf7c'])); x+=r.randint(10,24)
+    def vol(d,w,h): cone(d,w/2,h*.97,w*.86,h*.8)
+    def basalt(d,w,h):
+        for x,q,c in ((.2,.55,'#45424b'),(.5,.85,'#3a3740'),(.78,.68,'#4d4a54')):
+            d.polygon([(w*(x-.15),h),(w*(x-.15),h*(1-q)+20),(w*x,h*(1-q)),(w*(x+.15),h*(1-q)+20),(w*(x+.15),h)],fill=c)
+            d.polygon([(w*(x-.15),h*(1-q)+20),(w*x,h*(1-q)),(w*(x+.15),h*(1-q)+20),(w*x,h*(1-q)+40)],fill=W)
+    def column(d,w,h):
+        d.polygon([(w*.18,h),(w*.24,h*.1),(w*.5,h*.03),(w*.76,h*.1),(w*.82,h)],fill='#2b272c')
+        for k in range(7): y=h*(.15+k*.11); d.line([(w*r.uniform(.3,.45),y),(w*r.uniform(.5,.7),y+h*.08)],fill=r.choice([LAVA,'#ffc23d']),width=10)
+        d.ellipse([w*.3,h*.02,w*.7,h*.12],fill='#ffb03a'); d.ellipse([w*.05,h*.9,w*.95,h*1.05],fill=W)
+    def moss(d,w,h):
+        for x,y,q in ((.3,.62,.28),(.68,.6,.3),(.5,.42,.3)):
+            d.ellipse([w*(x-q),h*(y-q),w*(x+q),h*(y+q*.9)],fill='#7a7d84'); d.ellipse([w*(x-q*.9),h*(y-q*.1),w*(x+q*.2),h*(y+q*.7)],fill='#6f9a4a'); d.chord([w*(x-q),h*(y-q),w*(x+q),h*(y+q*.2)],180,360,fill=W)
+    def birch(d,w,h):
+        d.rectangle([w*.46,h*.35,w*.54,h],fill='#f2f2ee')
+        for k in range(8): y=h*r.uniform(.4,.95); d.rectangle([w*.46,y,w*.5,y+10],fill='#2b2b2b')
+        for x,y,q in ((.5,.25,.3),(.32,.4,.2),(.68,.4,.2),(.5,.45,.22)): d.ellipse([w*(x-q),h*(y-q*.6),w*(x+q),h*(y+q*.6)],fill=r.choice(['#b9cd6a','#c9da7c','#a8c060']))
+        d.chord([w*.2,h*.06,w*.8,h*.3],180,360,fill=W)
+    def wall(base,accents,top):
+        def f(d,w,h):
+            x=0
+            while x<w: q=r.randint(50,90); d.rectangle([x,0,x+q,h],fill=r.choice(base)); x+=q
+            for _ in range(10): y=r.uniform(0,h); x=r.uniform(0,w); d.rectangle([x,y,x+r.uniform(40,120),y+10],fill=W)
+            for _ in range(14): x=r.uniform(0,w); y=r.uniform(0,h*.6); d.line([(x,y),(x+r.uniform(-20,20),y+r.uniform(80,240))],fill=r.choice(accents),width=8)
+            d.rectangle([0,0,w,h*.03],fill=top)
+        return f
+    def bridge(d,w,h):
+        d.rectangle([0,h*.18,w,h*.34],fill='#8a5a33'); d.rectangle([0,h*.12,w,h*.18],fill=W)
+        for x in range(0,w,64): d.rectangle([x,h*.18,x+6,h*.34],fill='#5e3a1e')
+        d.line([(0,h*.02),(w,h*.02)],fill='#c9a46a',width=6)
+        for k in range(5):
+            x=w*(k+.5)/5; d.line([(x,h*.34),(x,h*.52)],fill='#3a2a1a',width=4); d.ellipse([x-34,h*.5,x+34,h*.82],fill=r.choice(['#e5402e','#f07a22'])); d.ellipse([x-18,h*.58,x+18,h*.74],fill='#ffd25e')
+    def ball(d,w,h):
+        d.ellipse([w*.04,h*.04,w*.96,h*.96],fill='#e9f1fa'); d.ellipse([w*.4,h*.4,w*.96,h*.96],fill='#cddbea')
+        for _ in range(9): x,y=r.uniform(.2,.8)*w,r.uniform(.2,.8)*h; d.ellipse([x-22,y-16,x+22,y+16],fill=r.choice(['#5b5560','#6e4a2e']))
+        d.line([(w*.25,h*.3),(w*.5,h*.22)],fill='#6e4a2e',width=14); d.line([(w*.6,h*.7),(w*.8,h*.56)],fill='#6e4a2e',width=12)
+    def post(d,w,h):
+        d.rectangle([w*.3,h*.06,w*.42,h],fill='#6e4a2e'); d.rectangle([w*.3,h*.06,w*.8,h*.1],fill='#6e4a2e'); d.rectangle([w*.28,h*.03,w*.44,h*.06],fill=W)
+        d.line([(w*.72,h*.1),(w*.72,h*.16)],fill='#3a2a1a',width=4); d.ellipse([w*.52,h*.15,w*.92,h*.3],fill='#e5402e'); d.ellipse([w*.62,h*.19,w*.82,h*.26],fill='#ffd25e')
+    def spring(d,w,h):
+        d.ellipse([w*.04,h*.3,w*.96,h*.96],fill='#8a8f98'); d.ellipse([w*.1,h*.36,w*.9,h*.9],fill='#3fc4c9'); d.ellipse([w*.42,h*.48,w*.58,h*.72],fill='#9aa0aa')
+        for k in range(8): a=k/8*2*math.pi; x=w*.5+math.cos(a)*w*.44; y=h*.63+math.sin(a)*h*.31; d.ellipse([x-26,y-14,x+26,y+14],fill=W)
+        for k in range(4): d.ellipse([w*(.35+k*.08),h*(.05+k*.05),w*(.55+k*.06),h*(.3+k*.03)],fill=(255,255,255,120))
+    draw('bg_stage4_volcanoes',2048,512,volcanoes); draw('bg_stage4_woods',2048,256,woods)
+    draw('volcano_small',1024,768,vol); draw('basalt',512,512,basalt); draw('lava_column',384,640,column); draw('moss_rock',512,400,moss)
+    draw('birch',448,768,birch); draw('wall_basalt',512,768,wall(['#3a3740','#45424b','#4d4a54'],[LAVA,'#2a272e'],W)); draw('wall_vines',512,768,wall(['#6f6258','#7c6e63','#665a51'],['#4f8a3a','#5f9a45','#3f7a2f'],W))
+    draw('bridge_lanterns',1024,320,bridge); draw('giant_snowball',768,768,ball); draw('lantern_post',256,768,post); draw('hot_spring',768,512,spring)
+if 'stage4' in only: stage4(); sys.exit()
 def b64(im):
     b=io.BytesIO(); im.save(b,'PNG'); return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
 def pts(p): return ' '.join(f'{x:.1f},{y:.1f}' for x,y in p)

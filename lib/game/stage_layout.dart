@@ -46,6 +46,7 @@ class StageSection {
     this.rowSpacing = 22,
     this.ramps = const [],
     this.isWalled = false,
+    this.lava = const [],
   });
 
   final Biome biome;
@@ -65,6 +66,10 @@ class StageSection {
 
   /// Between buildings or ice. Hitting the side hurts more.
   final bool isWalled;
+
+  /// Lava across the way, from and to in metres from the start of the
+  /// section. Lies under a ramp's flight; a sled on the ground there is hurt.
+  final List<({double from, double to})> lava;
 }
 
 /// A designed stage: the sections always come in the same order. Only small
@@ -83,6 +88,19 @@ class StageLayout {
     for (final section in sections) {
       result.addAll(section.ramps.map((ramp) => from + ramp.at));
       from += section.length;
+    }
+    return result;
+  }
+
+  /// Metres from the start line to each lava pool.
+  List<({double from, double to})> get lavaDistances {
+    var start = 0.0;
+    final result = <({double from, double to})>[];
+    for (final section in sections) {
+      for (final pool in section.lava) {
+        result.add((from: start + pool.from, to: start + pool.to));
+      }
+      start += section.length;
     }
     return result;
   }
@@ -190,6 +208,92 @@ class StageLayout {
         RampPlan(380, flight: 52, drop: 8),
       ],
       isWalled: true,
+    ),
+  ]);
+
+  /// Stage 4, races with friends only: a valley between volcanoes. Our own
+  /// order (see STAGE4_VOLCANO_VALLEY.md): an ash field, a jump over a lava
+  /// river, birch woods with basalt, a gully where a giant snowball rolls,
+  /// a climb to the crater rim and a big air, the lantern canyon with boost
+  /// pads, and the hot springs at the finish.
+  static const StageLayout volcanoValley = StageLayout([
+    StageSection(
+      biome: Biome.ashField,
+      length: 230,
+      halfWidth: 3.3,
+      grade: -0.03,
+      pieces: [CoursePiece.straight, CoursePiece.bumps],
+      obstacles: [ObstacleKind.snowdrift, ObstacleKind.mossRock],
+      rowSpacing: 26,
+      ramps: [RampPlan(170, flight: 50, drop: 8)],
+    ),
+    StageSection(
+      biome: Biome.lavaRiver,
+      length: 170,
+      halfWidth: 3.0,
+      grade: -0.04,
+      pieces: [CoursePiece.straight],
+      obstacles: [ObstacleKind.basalt],
+      ramps: [RampPlan(40, flight: 78, drop: 14, width: 360)],
+      lava: [(from: 56, to: 100)],
+    ),
+    StageSection(
+      biome: Biome.basaltWoods,
+      length: 360,
+      halfWidth: 2.8,
+      grade: -0.06,
+      pieces: [CoursePiece.bumps, CoursePiece.curve, CoursePiece.ice],
+      obstacles: [
+        ObstacleKind.basalt,
+        ObstacleKind.mossRock,
+        ObstacleKind.snowdrift,
+      ],
+      ramps: [RampPlan(220, flight: 55, drop: 10)],
+    ),
+    StageSection(
+      biome: Biome.snowballGully,
+      length: 320,
+      halfWidth: 2.4,
+      grade: -0.07,
+      pieces: [CoursePiece.straight, CoursePiece.curve],
+      obstacles: [ObstacleKind.snowdrift, ObstacleKind.basalt],
+      rowSpacing: 30,
+      isWalled: true,
+    ),
+    StageSection(
+      biome: Biome.craterRim,
+      length: 250,
+      halfWidth: 3.0,
+      grade: 0.05, // Uphill to the rim.
+      pieces: [CoursePiece.straight],
+      obstacles: [ObstacleKind.mossRock, ObstacleKind.snowdrift],
+      ramps: [RampPlan(150, flight: 115, drop: 40, width: 300)],
+    ),
+    StageSection(
+      biome: Biome.lanternCanyon,
+      length: 390,
+      halfWidth: 2.4,
+      grade: -0.06,
+      pieces: [CoursePiece.straight, CoursePiece.curve, CoursePiece.bumps],
+      obstacles: [
+        ObstacleKind.lavaColumn,
+        ObstacleKind.basalt,
+        ObstacleKind.snowdrift,
+      ],
+      rowSpacing: 24,
+      ramps: [
+        RampPlan(130, flight: 52, drop: 8),
+        RampPlan(280, flight: 52, drop: 8, isPink: true),
+      ],
+      isWalled: true,
+    ),
+    StageSection(
+      biome: Biome.hotSprings,
+      length: 280,
+      halfWidth: 3.2,
+      grade: -0.04,
+      pieces: [CoursePiece.straight, CoursePiece.curve],
+      obstacles: [ObstacleKind.mossRock, ObstacleKind.snowdrift],
     ),
   ]);
 }

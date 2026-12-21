@@ -108,6 +108,7 @@ class StageTheme {
   static StageTheme of(RaceStage stage) => switch (stage) {
     RaceStage.slope || RaceStage.street => _sunny,
     RaceStage.city => _stormy,
+    RaceStage.volcano => _volcano,
   };
 
   static const StageTheme _sunny = StageTheme(
@@ -171,5 +172,50 @@ class StageTheme {
     playerLineFraction: 0.54,
     lateralUnitFraction: 0.31,
     maxPitchShift: 0.2,
+  );
+
+  /// Stage 4: clear blue sky, warm haze low down, light blue fog.
+  static const StageTheme _volcano = StageTheme(
+    sky: [Color(0xFF3E7BC9), Color(0xFF8CC2EE), Color(0xFFF3DCC4)],
+    fog: 0xFFC4DDF0,
+    fogStart: 70,
+    fogEnd: 400,
+    fogCoversThings: true,
+    layers: [
+      BackdropLayer(
+        Art.clouds,
+        height: 0.24,
+        rate: 0.2,
+        raise: 0.07,
+        tint: Color(0xFFE2D8CF),
+      ),
+      BackdropLayer(
+        Art.volcanoRange,
+        height: 0.22,
+        rate: 0.45,
+        sink: 4,
+        inFront: true,
+        onFarEdge: true,
+      ),
+      BackdropLayer(
+        Art.volcanoWoods,
+        height: 0.07,
+        rate: 0.75,
+        sink: 5,
+        inFront: true,
+        onFarEdge: true,
+      ),
+    ],
+    snowLight: 0xFFF1F4F7,
+    snowShade: 0xFFC9D3DE,
+    snowDip: 0xFF9FAFC2,
+    flakes: 24,
+    drawDepth: GameTuning.cityDrawDepth,
+    sceneryDepth: 340,
+    spawnDepth: 240,
+    horizonFraction: 0.26,
+    playerLineFraction: 0.53,
+    lateralUnitFraction: 0.33,
+    maxPitchShift: 0.18,
   );
 }

@@ -10,7 +10,11 @@ enum _BoxKind {
 
   /// Frames the valley, further out.
   iceCliff(Art.iceWall, length: 20, width: 9, low: 18, high: 36),
-  overpass(Art.overpass, length: 18, width: 1.8, low: 5, high: 5);
+  overpass(Art.overpass, length: 18, width: 1.8, low: 5, high: 5),
+
+  // Stage 4: the walls of the gully and of the lantern canyon.
+  basaltWall(Art.wallBasalt, length: 10, width: 3, low: 12, high: 16),
+  vineWall(Art.wallVines, length: 10, width: 3, low: 13, high: 15);
 
   const _BoxKind(
     this.art, {

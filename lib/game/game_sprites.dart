@@ -64,6 +64,21 @@ abstract final class Art {
   static const String streetLamp = 'stage3/street_lamp.png';
   static const String overpass = 'stage3/overpass.png';
 
+  // Stage 4. See STAGE4_VOLCANO_VALLEY.md, part B.
+  static const String volcanoRange = 'stage4/bg_stage4_volcanoes.png';
+  static const String volcanoWoods = 'stage4/bg_stage4_woods.png';
+  static const String volcanoSmall = 'stage4/volcano_small.png';
+  static const String basalt = 'stage4/basalt.png';
+  static const String lavaColumn = 'stage4/lava_column.png';
+  static const String mossRock = 'stage4/moss_rock.png';
+  static const String birch = 'stage4/birch.png';
+  static const String wallBasalt = 'stage4/wall_basalt.png';
+  static const String wallVines = 'stage4/wall_vines.png';
+  static const String bridge = 'stage4/bridge_lanterns.png';
+  static const String giantSnowball = 'stage4/giant_snowball.png';
+  static const String lanternPost = 'stage4/lantern_post.png';
+  static const String hotSpring = 'stage4/hot_spring.png';
+
   static const String crystal = 'pickups/crystal.png';
   static const String coin = 'pickups/coin.png';
 
@@ -106,6 +121,8 @@ abstract final class Art {
     midLayer,
     cityMountains,
     citySkyline,
+    volcanoRange,
+    volcanoWoods,
     windmillBlades, // Must keep turning around its centre.
     ...sleds, // The bowl is at the same place in each, see [bowl].
     rivalSled,
@@ -153,6 +170,17 @@ abstract final class Art {
     iceWall,
     streetLamp,
     overpass,
+    volcanoSmall,
+    basalt,
+    lavaColumn,
+    mossRock,
+    birch,
+    wallBasalt,
+    wallVines,
+    bridge,
+    giantSnowball,
+    lanternPost,
+    hotSpring,
     crystal,
     coin,
   ];
@@ -162,8 +190,8 @@ abstract final class Art {
     buriedCar: [Color(0xFF2F6FD6), Color(0xFFF2B92E), Color(0xFF3E9C86)],
   };
 
-  /// Art that only stages 1 and 2 use. Everything not listed here or in
-  /// [_cityOnly] is used everywhere. Check `game_test.dart` ("every stage
+  /// Art that only stages 1 and 2 use. Everything not listed here, in
+  /// [_cityOnly] or in [_volcanoOnly] is used everywhere. Check `game_test.dart` ("every stage
   /// finds all its art") after adding art to a stage.
   static const List<String> _hillsOnly = [
     farLayer,
@@ -208,6 +236,23 @@ abstract final class Art {
     overpass,
   ];
 
+  /// Art that only stage 4 uses.
+  static const List<String> _volcanoOnly = [
+    volcanoRange,
+    volcanoWoods,
+    volcanoSmall,
+    basalt,
+    lavaColumn,
+    mossRock,
+    birch,
+    wallBasalt,
+    wallVines,
+    bridge,
+    giantSnowball,
+    lanternPost,
+    hotSpring,
+  ];
+
   /// Where the bowl is in every sled picture, as fractions of the canvas.
   /// Wings, nose and engine stick out of it.
   static const Rect bowl = Rect.fromLTRB(0.099, 0.193, 0.901, 0.807);
@@ -239,13 +284,18 @@ enum Pose {
 /// is kept in memory.
 enum ArtGroup {
   hills(Art._hillsOnly),
-  city(Art._cityOnly);
+  city(Art._cityOnly),
+  volcano(Art._volcanoOnly);
 
   const ArtGroup(this.paths);
 
   final List<String> paths;
 
-  static ArtGroup of(RaceStage stage) => stage == RaceStage.city ? city : hills;
+  static ArtGroup of(RaceStage stage) => switch (stage) {
+    RaceStage.slope || RaceStage.street => hills,
+    RaceStage.city => city,
+    RaceStage.volcano => volcano,
+  };
 
   static final Set<String> _all = {for (final group in values) ...group.paths};
 }
@@ -468,8 +518,11 @@ class GameSprites {
     }
   }
 
-  static RaceStage _stageOf(ArtGroup group) =>
-      group == ArtGroup.city ? RaceStage.city : RaceStage.slope;
+  static RaceStage _stageOf(ArtGroup group) => switch (group) {
+    ArtGroup.hills => RaceStage.slope,
+    ArtGroup.city => RaceStage.city,
+    ArtGroup.volcano => RaceStage.volcano,
+  };
 
   /// Loads one picture: whole or trimmed to its visible pixels, and with the
   /// other colours it comes in.

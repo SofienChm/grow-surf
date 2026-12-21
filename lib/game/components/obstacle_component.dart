@@ -29,7 +29,12 @@ enum ObstacleKind {
   buriedCar(Art.buriedCar, width: 270, severity: 1, isBig: true),
   bus(Art.bus, width: 360, severity: 1, isBig: true),
   boulder(Art.snowRock, width: 150, severity: 1),
-  roundTree(Art.roundTree, width: 330, severity: 1, isBig: true, trunk: 0.35);
+  roundTree(Art.roundTree, width: 330, severity: 1, isBig: true, trunk: 0.35),
+
+  // Stage 4.
+  basalt(Art.basalt, width: 140, severity: 1),
+  lavaColumn(Art.lavaColumn, width: 120, severity: 1),
+  mossRock(Art.mossRock, width: 130, severity: 0.9);
 
   const ObstacleKind(
     this.art, {

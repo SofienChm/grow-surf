@@ -9,6 +9,7 @@ import '../../services/game_feedback.dart';
 import '../game_sprites.dart';
 import '../game_tuning.dart';
 import '../sled_motion.dart';
+import 'boost_pad_component.dart';
 import 'collectible_component.dart';
 import 'obstacle_component.dart';
 import 'racer_component.dart';
@@ -48,6 +49,9 @@ class PlayerComponent extends RacerComponent {
   double? _visualScale;
   bool _hopping = false;
   bool _onBank = false;
+
+  /// On the lava of stage 4 now. It hurts once for each time in.
+  bool _inLava = false;
 
   /// Distance where the current jump must end, if its ramp has a plan.
   double? _landAt;
@@ -133,6 +137,7 @@ class PlayerComponent extends RacerComponent {
     _stumbleLeft = 0;
     _hopping = false;
     _onBank = false;
+    _inLava = false;
     _landAt = null;
     _sinceLanding = double.infinity;
     _landingStrength = 0;
@@ -203,6 +208,46 @@ class PlayerComponent extends RacerComponent {
     // The body leans with the turning, not with the stick.
     animate(dt, sideways: 2 * _turnRate / GameTuning.maxTurnRate);
     _touchThings(from);
+    _touchLava();
+  }
+
+  /// Stage 4: a sled that comes down on the lava river, or drives into it
+  /// past the ramp, is hurt.
+  void _touchLava() {
+    final inLava =
+        jumpHeight < GameTuning.groundClearance &&
+        game.perspective.course.isLava(travelled);
+    if (inLava && !_inLava) {
+      knockedDown(1, sound: Sfx.hit);
+      motion.takeOff(GameTuning.hopTakeOff * 0.6, always: true);
+    }
+    _inLava = inLava;
+  }
+
+  /// A full or partial stumble: slower for a while, with a shake, a sound
+  /// and a vibration. [severity] is 0..1.
+  void knockedDown(double severity, {required Sfx sound}) {
+    _stumbleLeft = math.max(_stumbleLeft, _profile.stumbleSeconds * severity);
+    showHit(severity);
+    game.perspective.shake(GameTuning.hitShake * severity);
+    game.playerSpray.burst(30);
+    game.feedback
+      ..play(sound)
+      ..buzz(severity >= 0.85 ? Buzz.heavy : Buzz.medium);
+  }
+
+  /// Something big rolled into the sled at [from] (lateral units), [gap]
+  /// wide from its middle: a full stumble and a push out of its way.
+  void runOver({required double from, required double gap}) {
+    knockedDown(1, sound: Sfx.crunch);
+    final side = lateral < from ? -1 : 1;
+    final nearer = from + side * (gap + touchHalfWidth + 0.1);
+    final to = nearer.abs() <= _edge ? nearer : from - side * gap;
+    _shove = (to - lateral) * GameTuning.shoveFade;
+    _sideways = 0;
+    heading = 0;
+    _turnRate = 0;
+    if (_aimAt != null) _aimAt = to;
   }
 
   /// The stick turns the sled; the sled goes the way it points, as fast
@@ -403,6 +448,14 @@ class PlayerComponent extends RacerComponent {
         other.removeFromParent();
       case ObstacleComponent():
         _hit(other);
+      case BoostPadComponent():
+        if (other.wasUsed) return;
+        other.wasUsed = true;
+        motion.addBoost(GameTuning.rampBoostKmh);
+        kickSquash(3);
+        game.feedback
+          ..play(Sfx.ramp, volume: 0.8)
+          ..buzz(Buzz.light);
       case RampComponent():
         // A fast sled may still hang in the air from the bump before. It must
         // not miss a planned jump.
@@ -425,20 +478,15 @@ class PlayerComponent extends RacerComponent {
     if (obstacle.wasHit) return;
     obstacle.wasHit = true;
     final severity = obstacle.kind.severity;
-    _stumbleLeft = math.max(_stumbleLeft, _profile.stumbleSeconds * severity);
-    showHit(severity);
-    game.perspective.shake(GameTuning.hitShake * severity);
-    game.playerSpray.burst(30);
     final kind = obstacle.kind;
-    game.feedback
-      ..play(
-        kind.breaks
-            ? Sfx.crunch
-            : severity < 0.5
-            ? Sfx.bump
-            : Sfx.hit,
-      )
-      ..buzz(severity >= 0.85 ? Buzz.heavy : Buzz.medium);
+    knockedDown(
+      severity,
+      sound: kind.breaks
+          ? Sfx.crunch
+          : severity < 0.5
+          ? Sfx.bump
+          : Sfx.hit,
+    );
     if (obstacle.kind.breaks) obstacle.removeFromParent();
     if (obstacle.kind.isBig) _slideOff(obstacle);
   }

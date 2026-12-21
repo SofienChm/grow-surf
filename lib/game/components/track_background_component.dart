@@ -67,6 +67,27 @@ class TrackBackgroundComponent extends Component
   final Map<int, Int32List> _rowColors = {};
 
   final GroundStrip _iceStrip = GroundStrip(columns: 6, maxRows: 100);
+  final GroundStrip _lavaStrip = GroundStrip(
+    columns: _lavaProfile.length,
+    maxRows: 90,
+  );
+
+  // Stage 4: the lava river. Across it (share of the width, colour,
+  // opacity): glowing snow, dark crust at the shores, bright lava between.
+  static const int _lavaCrust = 0xFF3B1D15;
+  static const int _lavaHot = 0xFFFF6A14;
+  static const int _lavaBright = 0xFFFFC447;
+  static const List<(double, int, double)> _lavaProfile = [
+    (-1.25, _lavaHot, 0),
+    (-1.05, _lavaCrust, 0.95),
+    (-0.8, _lavaHot, 1),
+    (-0.3, _lavaBright, 1),
+    (0.25, _lavaHot, 1),
+    (0.75, _lavaBright, 1),
+    (1.05, _lavaCrust, 0.95),
+    (1.25, _lavaHot, 0),
+  ];
+  double _time = 0;
   final GroundStrip _wheelStrip = GroundStrip(
     columns: _wheelTracks.length * 4,
     maxRows: 110,
@@ -105,6 +126,7 @@ class TrackBackgroundComponent extends Component
 
   @override
   void update(double dt) {
+    _time += dt;
     final target = _seesCity ? 1.0 : 0.0;
     _cityInSight += (target - _cityInSight) * (1 - math.exp(-dt / 0.8));
   }
@@ -117,6 +139,7 @@ class TrackBackgroundComponent extends Component
     _renderSnow(canvas, view, travelled);
     if (view.course.isStreet) _renderStreet(canvas, view, travelled);
     _renderIce(canvas, view, travelled);
+    if (view.course.lava.isNotEmpty) _renderLava(canvas, view, travelled);
     _renderMarks(canvas, view, travelled);
     _renderFarShadow(canvas, view);
     _renderFinishLine(canvas, view, view.course.raceLength - travelled);
@@ -432,6 +455,50 @@ class TrackBackgroundComponent extends Component
     }
     _iceStrip.draw(canvas);
     canvas.drawPath(_path, _crack);
+  }
+
+  /// Glowing lava across the whole way and up the banks, with a soft glow
+  /// on the snow before and after it. It flickers slowly.
+  void _renderLava(Canvas canvas, Perspective view, double travelled) {
+    const step = 2.0;
+    const glow = 5.0;
+    final course = view.course;
+    _lavaStrip.clear();
+    for (final pool in course.lava) {
+      final from = math.max(
+        pool.from - glow,
+        travelled + GameTuning.despawnDepth,
+      );
+      final to = math.min(pool.to + glow, travelled + view.theme.drawDepth);
+      if (to <= from) continue;
+      _lavaStrip.lift();
+      for (var at = from; at <= to; at += step) {
+        if (!_lavaStrip.startRow()) break;
+        final depth = at - travelled;
+        // Soft at both shores.
+        final shore = math.min(at - (pool.from - glow), pool.to + glow - at);
+        final edge = (shore / glow).clamp(0.0, 1.0);
+        final reach = course.halfWidth(at) + 1.2;
+        final i = (at / step).round();
+        for (final (share, color, opacity) in _lavaProfile) {
+          final wave = 0.5 + 0.5 * math.sin(_time * 2.1 + i * 0.7 + share * 3);
+          final hot = color == _lavaCrust
+              ? color
+              : mixColors(color, _lavaBright, wave * 0.35);
+          final tone = mixColors(hot, view.theme.fog, view.theme.fogAt(depth));
+          _lavaStrip.add(
+            view,
+            share * reach + 0.06 * (_noise(i + (share * 10).round()) - 0.5),
+            depth,
+            withOpacity(
+              tone,
+              opacity * (at < pool.from || at > pool.to ? edge * 0.5 : 1),
+            ),
+          );
+        }
+      }
+    }
+    _lavaStrip.draw(canvas);
   }
 
   /// A bent white line across the ice.

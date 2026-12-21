@@ -23,6 +23,7 @@ class _FriendsRace {
 
   /// Seconds since the launch, and when each racer reached the finish.
   double _raceTime = 0;
+  double get raceTime => _raceTime;
   final Map<RacerComponent, double> _finishTimes = {};
   bool isOver = false;
 
@@ -77,6 +78,7 @@ class _FriendsRace {
       RaceStage.slope => GameTuning.standInSlopeKmh,
       RaceStage.street => GameTuning.standInStreetKmh,
       RaceStage.city => GameTuning.standInCityKmh,
+      RaceStage.volcano => GameTuning.standInVolcanoKmh,
     };
     var next = 0;
     for (final (place, racer) in match.racers.indexed) {

@@ -169,6 +169,42 @@ abstract final class GameTuning {
   static const double airZoomOut = 0.14;
   static const double airZoomHeight = 14;
 
+  // ---------------------------------------------- Volcano Valley (stage 4)
+  /// Metres along the way of a boost pad.
+  static const double padLength = 5;
+
+  /// The giant snowball: rolls out of a side gully at [snowballFrom] metres,
+  /// [snowballStartSeconds] after GO, at a steady speed slower than the
+  /// sleds, so that most racers catch up and must get past it. It smashes
+  /// on the wall at [snowballSmashAt] metres, near the end of the gully.
+  static const double snowballFrom = 780;
+  static const double snowballSmashAt = 1066;
+  static const double snowballStartSeconds = 19;
+  static const double snowballKmh = 30;
+
+  /// Drawn width in design units, and half the width that can be touched
+  /// in lateral units.
+  static const double snowballWidth = 560;
+  static const double snowballHalfWidth = 0.85;
+
+  /// Sideways weave: at most this far from the middle, once every so many
+  /// metres, always leaving this much room to the edge.
+  static const double snowballWeave = 0.9;
+  static const double snowballWeaveMetres = 90;
+  static const double snowballRoom = 1.3;
+
+  /// Metres before and behind its middle where it can be touched; too high
+  /// to jump over (design units).
+  static const double snowballReach = 1.6;
+  static const double snowballClearance = 150;
+
+  /// Metres from the snow to the bottom of a lantern bridge: above every jump.
+  static const double bridgeHeight = 8;
+
+  /// Heard within this many metres, felt when it smashes within the second.
+  static const double snowballHearing = 80;
+  static const double snowballFeeling = 60;
+
   /// Hitting a wall of houses or ice hard is worse than a bank of snow.
   static const double wallHitLossKmh = 20;
 
@@ -348,6 +384,7 @@ abstract final class GameTuning {
   static const List<double> standInSlopeKmh = [2, 6, 10];
   static const List<double> standInStreetKmh = [-2, 1, 4];
   static const List<double> standInCityKmh = [-16, -13, -10];
+  static const List<double> standInVolcanoKmh = [-14, -11, -8];
 
   /// Names are shown up to this many metres ahead.
   static const double nameDepth = 70;

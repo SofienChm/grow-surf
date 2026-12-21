@@ -4,11 +4,13 @@ import 'package:flame/components.dart';
 
 import '../models/race_stage.dart';
 import 'grow_surfers_game.dart';
+import 'components/boost_pad_component.dart';
 import 'components/collectible_component.dart';
 import 'components/finish_gate_component.dart';
 import 'components/obstacle_component.dart';
 import 'components/ramp_component.dart';
 import 'components/track_entity.dart';
+import 'course.dart';
 import 'game_tuning.dart';
 import 'stage_layout.dart';
 
@@ -29,6 +31,12 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
   final List<TrackEntity> _entities = [];
   double _nextRow = GameTuning.firstRowDistance;
   int _nextRamp = 0;
+
+  /// Stage 4: decides the side and weave of the giant snowball.
+  double snowballPhase = 0;
+
+  /// Stage 4: boost pads still to come, nearest first.
+  final List<({double at, double lateral})> _pads = [];
 
   /// Lane of the pickups. It wanders over the slope and guides the player.
   int _trailLane = GameTuning.lanes.length ~/ 2;
@@ -53,6 +61,45 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     _trailLane = GameTuning.lanes.length ~/ 2;
     game.perspective.course.generate(_random.nextInt(1 << 31), stage: stage);
     _spawn(FinishGateComponent(trackDistance: stage.raceLength));
+    if (stage == RaceStage.volcano) {
+      snowballPhase = _random.nextDouble() * 2 * math.pi;
+    }
+    _planPads();
+  }
+
+  /// Stage 4: one boost pad in each stretch of the lantern canyon that no
+  /// ramp needs for its run-up or landing.
+  void _planPads() {
+    _pads.clear();
+    final course = game.perspective.course;
+    final layout = course.layout;
+    if (layout == null) return;
+    var from = 0.0;
+    for (final section in layout.sections) {
+      final end = from + section.length;
+      if (section.biome == Biome.lanternCanyon) {
+        final busy = [
+          for (final plan in section.ramps)
+            (
+              from: from + plan.at - 45,
+              to: from + plan.at + plan.flight + GameTuning.landingRoom,
+            ),
+        ];
+        var start = from + 15;
+        for (final stretch in [...busy, (from: end - 10, to: end)]) {
+          if (stretch.from - start >= GameTuning.padLength + 6) {
+            final at =
+                start +
+                _random.nextDouble() *
+                    (stretch.from - start - GameTuning.padLength);
+            final lane = (_random.nextInt(5) - 2) * 0.45;
+            _pads.add((at: at, lateral: lane));
+          }
+          start = stretch.to;
+        }
+      }
+      from = end;
+    }
   }
 
   /// Replaces everything on the track and stops adding more. For tests.
@@ -72,6 +119,10 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     final horizon = game.player.travelled + course.theme.spawnDepth;
     // Keep the finish straight clear.
     final lastRow = course.raceLength - GameTuning.rowSpacing;
+    while (_pads.isNotEmpty && _pads.first.at <= horizon) {
+      final pad = _pads.removeAt(0);
+      _spawn(BoostPadComponent(trackDistance: pad.at, lateral: pad.lateral));
+    }
     while (_nextRow <= horizon && _nextRow < lastRow) {
       final layout = course.layout;
       if (layout != null) {
@@ -120,7 +171,8 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
   /// Stage 3: the next ramp, crystals that lead to it and coins behind the
   /// landing place. Nothing else stands where the sled may come down.
   bool _spawnPlannedRamp(double end) {
-    final ramps = game.perspective.course.ramps;
+    final course = game.perspective.course;
+    final ramps = course.ramps;
     if (_nextRamp >= ramps.length || ramps[_nextRamp].distance > end) {
       return false;
     }
@@ -136,7 +188,9 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     if (!plan.isBig) {
       _spawn(
         ObstacleComponent(
-          kind: ObstacleKind.buriedCar,
+          kind: course.stage == RaceStage.volcano
+              ? ObstacleKind.basalt
+              : ObstacleKind.buriedCar,
           trackDistance: at + GameTuning.rampToCarGap + 8,
           lateral: ramp.lateral,
           variant: _random.nextInt(1 << 10),

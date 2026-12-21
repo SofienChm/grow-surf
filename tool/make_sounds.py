@@ -211,6 +211,18 @@ def buy():
     return at(d, *parts)
 
 
+def rumble():
+    """The giant snowball of stage 4 rolling: low and wobbly, 1.6 s, so that
+    the game can start it again while the ball is near."""
+    d = 1.6
+    x = t(d)
+    wobble = 1 + 0.35 * np.sin(2 * np.pi * 5.5 * x) + 0.2 * np.sin(2 * np.pi * 2.3 * x)
+    body = lowpass(noise(d), 160) * wobble
+    hum = tone(sweep(48, 42, d), d) * (0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * x))
+    fade = np.clip(x / 0.25, 0, 1) * np.clip((d - x) / 0.35, 0, 1)
+    return (3.5 * body + 0.5 * hum) * fade
+
+
 SOUNDS = {
     "launch": launch,
     "hit": hit,
@@ -226,6 +238,7 @@ SOUNDS = {
     "lose": lose,
     "tap": tap,
     "buy": buy,
+    "rumble": rumble,
 }
 
 

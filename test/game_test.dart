@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:grow_surfers/app.dart';
 import 'package:grow_surfers/game/grow_surfers_game.dart';
+import 'package:grow_surfers/game/components/boost_pad_component.dart';
 import 'package:grow_surfers/game/components/collectible_component.dart';
 import 'package:grow_surfers/game/components/fog_painter.dart';
 import 'package:grow_surfers/game/components/obstacle_component.dart';
@@ -15,6 +16,7 @@ import 'package:grow_surfers/game/game_tuning.dart';
 import 'package:grow_surfers/game/perspective.dart';
 import 'package:grow_surfers/game/steering_input.dart';
 import 'package:grow_surfers/game/sled_motion.dart';
+import 'package:grow_surfers/game/snowball_path.dart';
 import 'package:grow_surfers/game/stage_layout.dart';
 import 'package:grow_surfers/game/stage_theme.dart';
 import 'package:grow_surfers/models/evolution_stage.dart';
@@ -116,6 +118,38 @@ void _openStage(GrowSurfersGame game, RaceStage stage, {int level = 1}) {
     progression.buyUpgrade(UpgradeKind.sled);
     progression.buyUpgrade(UpgradeKind.grow);
   }
+}
+
+/// Lets the pictures that load in the background arrive.
+Future<void> _settleArt(WidgetTester tester, bool Function() done) async {
+  for (var i = 0; i < 300 && !done(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+}
+
+/// From the home menu: practice with bots in [stage], fired at full power.
+Future<void> _practice(
+  WidgetTester tester,
+  GrowSurfersGame game,
+  RaceStage stage,
+) async {
+  await tester.tap(find.text('FRIENDS'));
+  await tester.pump();
+  game.changeMatch(stage: stage);
+  await tester.pump();
+  await _settleArt(
+    tester,
+    () => game.sprites.racersReady && game.sprites.isReady(stage),
+  );
+  game.sprites.missing.clear(); // The menu may have shown stage 1 first.
+  await tester.tap(find.text('PRACTICE WITH BOTS'));
+  await tester.pump();
+  await _settleArt(tester, () => game.phase == GamePhase.aiming);
+  await tester.dragFrom(const Offset(206, 720), _fullPull);
+  await tester.pump();
 }
 
 Future<GrowSurfersGame> _startGame(
@@ -459,6 +493,324 @@ void main() {
       expect(FogPainter.overlay(0xFF000000, 0, 0xFFFFFFFF, 0), 0);
       expect(FogPainter.overlay(0xFF000000, 0.3, 0xFFC6D6E8, 1), 0xFFC6D6E8);
     });
+  });
+
+  group('volcano valley', () {
+    Course volcano(int seed) => Course(seed, RaceStage.volcano);
+    const layout = StageLayout.volcanoValley;
+
+    test('has the same seven sections, ramps and lava in every race', () {
+      expect(layout.length, RaceStage.volcano.raceLength);
+      for (final seed in [1, 2]) {
+        final course = volcano(seed);
+        final order = <Biome>[];
+        for (var at = 0.0; at < 2000; at += 5) {
+          final biome = course.biomeAt(at);
+          if (order.isEmpty || order.last != biome) order.add(biome);
+        }
+        expect(order, const [
+          Biome.ashField,
+          Biome.lavaRiver,
+          Biome.basaltWoods,
+          Biome.snowballGully,
+          Biome.craterRim,
+          Biome.lanternCanyon,
+          Biome.hotSprings,
+        ]);
+        expect(course.ramps.length, 6);
+        expect(course.ramps.map((ramp) => ramp.distance), [
+          for (final at in layout.rampDistances) closeTo(at, 2),
+        ]);
+        // The lava lies under the flight of the ramp before it.
+        expect(course.lava, hasLength(1));
+        final pool = course.lava.single;
+        final ramp = course.ramps.lastWhere((r) => r.distance < pool.from);
+        expect(pool.from - ramp.distance, greaterThan(10));
+        expect(ramp.distance + ramp.plan!.flight, greaterThan(pool.to + 10));
+        expect(course.isLava(pool.from + 1), isTrue);
+        expect(course.isLava(pool.to + 1), isFalse);
+      }
+    });
+
+    test('the same seed gives the same course; it is smooth and climbs', () {
+      final a = volcano(5), b = volcano(5);
+      for (var at = 0.0; at < 2100; at += 10) {
+        expect(a.centre(at), b.centre(at));
+        expect(a.height(at), b.height(at));
+      }
+      for (var seed = 0; seed < 20; seed++) {
+        final course = volcano(seed);
+        var climbs = 0.0;
+        for (var at = 0.0; at < 2100; at += 1) {
+          expect(course.curvature(at).abs(), lessThan(GameTuning.maxCurve));
+          final rise = course.height(at + 1) - course.height(at);
+          expect(rise, inInclusiveRange(-0.7, GameTuning.maxSlope));
+          if (rise > 0) climbs += rise;
+          expect(
+            (course.slope(at + 1) - course.slope(at)).abs(),
+            lessThan(0.09),
+          );
+          expect(course.halfWidth(at), inInclusiveRange(2.3, 3.4));
+        }
+        // The way up to the crater rim.
+        expect(climbs, greaterThan(5));
+        expect(course.slope(1200), greaterThan(0));
+      }
+    });
+
+    test('the snowball follows only the clock and its phase', () {
+      const path = SnowballPath(1.3), same = SnowballPath(1.3);
+      const other = SnowballPath(4.4);
+      expect(path.side, 1);
+      expect(other.side, -1);
+      for (var t = 0.0; t < 60; t += 0.5) {
+        expect(path.travelled(t), same.travelled(t));
+        expect(path.lateral(t, 2.4), same.lateral(t, 2.4));
+      }
+      final start = SnowballPath.startSeconds;
+      expect(path.isRolling(start - 0.1), isFalse);
+      expect(path.isRolling(start + 1), isTrue);
+      expect(path.travelled(start + 1), greaterThan(SnowballPath.from));
+      // In the way while it rolls, then into the wall, then gone.
+      for (var t = start + 2; t < SnowballPath.smashSeconds - 2; t += 0.25) {
+        expect(path.lateral(t, 2.4).abs(), lessThan(2.4 - 1.2));
+      }
+      final end = SnowballPath.smashSeconds;
+      expect(path.travelled(end), SnowballPath.smashAt);
+      expect(path.lateral(end - 0.01, 2.4), greaterThan(2.4));
+      expect(path.isRolling(end), isFalse);
+      expect(path.isSmashed(end), isTrue);
+      expect(path.travelled(end + 10), SnowballPath.smashAt);
+      // The gully is where it rolls.
+      final gully = volcano(1);
+      expect(gully.biomeAt(SnowballPath.from), Biome.snowballGully);
+      expect(gully.biomeAt(SnowballPath.smashAt), Biome.snowballGully);
+    });
+
+    test('a room keeps stage 4; an unknown stage becomes the last one', () {
+      const race = RoomRace(
+        startAt: 1000,
+        seed: 7,
+        stage: RaceStage.volcano,
+        racers: [],
+      );
+      expect(RoomRace.fromJson(race.toJson())!.stage, RaceStage.volcano);
+      final room = FriendsRoom.fromJson('ABCD', {
+        'host': 'a',
+        'stage': 9,
+        'players': {
+          'a': {'name': 'Ann', 'look': 0, 'slot': 0},
+        },
+      });
+      expect(room!.stage, RaceStage.values.last);
+      final rules = File('database.rules.json').readAsStringSync();
+      expect(
+        rules,
+        contains('newData.val() <= ${RaceStage.values.length - 1}"'),
+        reason: 'the host must be able to pick every stage',
+      );
+    });
+
+    test('stage 4 is never saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      final progression = SavedProgressionService();
+      await progression.load();
+      progression.selectStage(RaceStage.volcano);
+      progression.recordRun(
+        const RunStats(
+          raceLength: 2000,
+          distance: 2000,
+          outcome: RunOutcome.won,
+        ),
+      );
+      await pumpEventQueue();
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getKeys().where((key) => key.startsWith('volcano')),
+        isEmpty,
+      );
+    });
+
+    testWidgets('only the friends menu offers stage 4', (tester) async {
+      final game = await _pumpGame(tester);
+      expect(find.text('STAGE 3'), findsOneWidget);
+      expect(find.text('STAGE 4'), findsNothing);
+      game.selectStage(RaceStage.volcano);
+      expect(game.stage.value, RaceStage.slope);
+      await tester.tap(find.text('FRIENDS'));
+      await tester.pump();
+      expect(find.text('Volcano Valley'), findsOneWidget);
+      await tester.tap(find.text('STAGE 4'));
+      await tester.pump();
+      expect(game.match.value!.stage, RaceStage.volcano);
+      expect(game.perspective.course.stage, RaceStage.volcano);
+    });
+
+    testWidgets('the snowball knocks down whoever it rolls into', (
+      tester,
+    ) async {
+      final game = await _pumpGame(tester);
+      await _practice(tester, game, RaceStage.volcano);
+      final player = game.player;
+      expect(game.snowball.place, isNotNull);
+      game.track.useOnly([]); // Nothing else to hit.
+      while (game.raceSeconds < SnowballPath.startSeconds + 3 ||
+          player.isStumbling) {
+        game.update(_frame);
+      }
+      // Beside it: nothing happens.
+      final ball = game.snowball.place!;
+      player
+        ..travelled = ball.travelled - 0.3
+        ..lateral = ball.lateral > 0 ? -2.3 : 2.3;
+      game.update(_frame);
+      expect(player.isStumbling, isFalse);
+      // In its way: knocked down and pushed aside.
+      final now = game.snowball.place!;
+      player
+        ..travelled = now.travelled - 0.3
+        ..lateral = now.lateral;
+      game.update(_frame);
+      expect(player.isStumbling, isTrue);
+      for (var i = 0; i < 30; i++) {
+        game.update(_frame);
+      }
+      final after = game.snowball.place!;
+      expect(
+        (player.lateral - after.lateral).abs(),
+        greaterThan(GameTuning.snowballHalfWidth),
+      );
+    });
+
+    testWidgets('the lava hurts a sled on the snow, not one flying over it', (
+      tester,
+    ) async {
+      for (final fly in [true, false]) {
+        final game = await _pumpGame(tester);
+        await _practice(tester, game, RaceStage.volcano);
+        final course = game.perspective.course;
+        final pool = course.lava.single;
+        final ramp = course.ramps.lastWhere((r) => r.distance < pool.from);
+        final player = game.player;
+        var hurt = false;
+        while (player.travelled < pool.to + 5) {
+          if (!fly) {
+            // Past the ramp, down into the lava.
+            game.track.useOnly([]);
+            player.lateral = ramp.lateral + 1.6;
+          } else {
+            for (final thing in game.track.entities) {
+              if (thing is ObstacleComponent) thing.wasHit = true;
+            }
+            player.steerTo(ramp.lateral);
+          }
+          game.update(_frame);
+          if (player.travelled > pool.from && player.isStumbling) hurt = true;
+        }
+        expect(hurt, !fly, reason: fly ? 'flew over' : 'drove in');
+      }
+    });
+
+    testWidgets('three boost pads in the lantern canyon, each boosts once', (
+      tester,
+    ) async {
+      final game = await _pumpGame(tester);
+      game.openFriends();
+      game.changeMatch(stage: RaceStage.volcano);
+      final pads = <BoostPadComponent>{};
+      for (var at = 0.0; at < 2000; at += 3) {
+        game.player.travelled = at;
+        game.perspective.update(_frame, travelled: at);
+        game.track.advance();
+        pads.addAll(game.track.entities.whereType<BoostPadComponent>());
+      }
+      expect(pads, hasLength(3));
+      final course = game.perspective.course;
+      for (final pad in pads) {
+        expect(course.biomeAt(pad.trackDistance), Biome.lanternCanyon);
+        for (final ramp in course.ramps) {
+          final behind = pad.trackDistance - ramp.distance;
+          expect(behind < -40 || behind > ramp.plan!.flight, isTrue);
+        }
+      }
+
+      final race = await _startGame(tester);
+      final player = race.player;
+      race.track.useOnly([]);
+      for (var i = 0; i < 400 || player.isAirborne; i++) {
+        race.update(_frame); // Until the launch boost has faded.
+      }
+      final before = player.motion.boost;
+      final pad = BoostPadComponent(
+        trackDistance: player.travelled + 15,
+        lateral: player.lateral,
+      );
+      _driveThrough(race, [pad]);
+      expect(pad.wasUsed, isTrue);
+      expect(player.motion.boost, greaterThan(before + 4));
+    });
+
+    for (final seed in [0, 1, 2]) {
+      testWidgets('every jump of stage 4 lands in the clear (seed $seed)', (
+        tester,
+      ) async {
+        final game = await _pumpGame(tester, seed: seed);
+        await _practice(tester, game, RaceStage.volcano);
+        final player = game.player;
+        final course = game.perspective.course;
+        var landings = 0;
+        var nearestBall = double.infinity;
+        for (final ramp in course.ramps) {
+          final plan = ramp.plan!;
+          while (player.travelled < ramp.distance && !player.isAirborne ||
+              player.travelled < ramp.distance - 1) {
+            for (final thing in game.track.entities) {
+              if (thing is ObstacleComponent &&
+                  thing.trackDistance < ramp.distance) {
+                thing.wasHit = true;
+              }
+            }
+            player.steerTo(ramp.lateral);
+            game.update(_frame);
+            if (game.snowball.path!.isRolling(game.raceSeconds)) {
+              final ball = game.snowball.place!.travelled;
+              nearestBall = min(nearestBall, (ball - player.travelled).abs());
+            }
+          }
+          while (!player.isAirborne && player.travelled < ramp.distance + 4) {
+            game.update(_frame);
+          }
+          expect(player.isAirborne, isTrue, reason: '${ramp.distance}');
+          while (player.isAirborne && game.isRunning) {
+            final y = player.position.y - player.jumpHeight * player.scale.y;
+            expect(y, inInclusiveRange(150, 800));
+            game.update(_frame);
+            expect(player.isStumbling, isFalse);
+          }
+          landings++;
+          final landed = player.travelled - ramp.distance;
+          expect(
+            landed,
+            inInclusiveRange(plan.flight * 0.85, plan.flight + 6),
+            reason: 'ramp at ${ramp.distance}',
+          );
+          final at = player.travelled;
+          expect(player.lateral.abs(), lessThan(course.halfWidth(at)));
+          expect(course.isLava(at), isFalse);
+          for (final thing in game.track.entities) {
+            if (thing is! ObstacleComponent) continue;
+            final ahead = thing.trackDistance - at;
+            expect(ahead > 12 || ahead < -10, isTrue);
+          }
+        }
+        expect(landings, 6);
+        debugPrint(
+          'volcano $seed: nearest to the snowball ${nearestBall.round()} m',
+        );
+        // A good run meets the snowball in the gully.
+        expect(nearestBall, lessThan(5));
+      });
+    }
   });
 
   group('momentum', () {
@@ -831,7 +1183,7 @@ void main() {
   testWidgets('each stage has its own obstacles; pickups are never in a car', (
     tester,
   ) async {
-    for (final stage in RaceStage.values) {
+    for (final stage in RaceStage.solo) {
       final seen = <ObstacleKind>{};
       for (var seed = 0; seed < 4; seed++) {
         final game = await _pumpGame(tester, seed: seed);
@@ -866,6 +1218,7 @@ void main() {
           for (final section in StageLayout.snowCity.sections)
             ...section.obstacles,
         },
+        RaceStage.volcano => fail('friends only'),
       });
     }
   });
@@ -1434,7 +1787,7 @@ void main() {
   });
 
   for (final (place, seed) in [
-    for (final place in RaceStage.values)
+    for (final place in RaceStage.solo)
       for (var seed = 0; seed < 4; seed++) (place, seed),
   ]) {
     testWidgets('early runs are lost, upgrades lead to a win '
@@ -1911,11 +2264,15 @@ void main() {
         tester,
       ) async {
         final game = await _pumpGame(tester, onlyArtOf: stage);
-        _openStage(game, stage);
-        await tester.pump();
-        // The menu showed stage 1 first, without its art.
-        game.sprites.missing.clear();
-        await _launch(tester);
+        if (stage.friendsOnly) {
+          await _practice(tester, game, stage);
+        } else {
+          _openStage(game, stage);
+          await tester.pump();
+          // The menu showed stage 1 first, without its art.
+          game.sprites.missing.clear();
+          await _launch(tester);
+        }
         expect(game.isRunning, isTrue);
         final random = Random(2);
         var frame = 0;

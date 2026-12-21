@@ -54,7 +54,8 @@ class DefaultFirebaseOptions {
     appId: '1:521924255581:android:c8db43d6531f9a867c52b4',
     messagingSenderId: '521924255581',
     projectId: 'grow-surfers',
-    databaseURL: 'https://grow-surfers-default-rtdb.europe-west1.firebasedatabase.app',
+    databaseURL:
+        'https://grow-surfers-default-rtdb.europe-west1.firebasedatabase.app',
     storageBucket: 'grow-surfers.firebasestorage.app',
   );
 
@@ -63,7 +64,8 @@ class DefaultFirebaseOptions {
     appId: '1:521924255581:ios:d67f4aff2528a6e37c52b4',
     messagingSenderId: '521924255581',
     projectId: 'grow-surfers',
-    databaseURL: 'https://grow-surfers-default-rtdb.europe-west1.firebasedatabase.app',
+    databaseURL:
+        'https://grow-surfers-default-rtdb.europe-west1.firebasedatabase.app',
     storageBucket: 'grow-surfers.firebasestorage.app',
     iosBundleId: 'com.miniminds.growsurfers',
   );

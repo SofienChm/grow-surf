@@ -21,7 +21,10 @@ enum Sfx {
   win(0.8),
   lose(0.7),
   tap(0.5),
-  buy(0.6);
+  buy(0.6),
+
+  /// The giant snowball of stage 4 rolling near the player.
+  rumble(0.8);
 
   const Sfx(this.volume);
 
