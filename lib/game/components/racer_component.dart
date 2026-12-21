@@ -75,6 +75,10 @@ abstract class RacerComponent extends PositionComponent
   /// How hard it steers, -1..1, smoothed.
   double steering = 0;
 
+  /// Angle to the track in radians, positive to the right. The sled picture
+  /// points that way.
+  double get heading => 0;
+
   // Squash and stretch: a spring around 0. Negative is flat.
   double _squash = 0;
   double _squashSpeed = 0;
@@ -265,11 +269,16 @@ abstract class RacerComponent extends PositionComponent
     const bowl = Art.bowl;
     final width = _sledWidth / bowl.width;
     final height = _sledHeight / bowl.height;
+    // The front of the sled points the way it goes.
+    canvas
+      ..save()
+      ..skew(-heading * 0.5, 0);
     game.sprites[sledArt].renderRect(
       canvas,
       Rect.fromLTWH(-width / 2, -height * bowl.bottom, width, height),
       overridePaint: paint,
     );
+    canvas.restore();
     // The creature follows every movement a little more than the sled.
     canvas.translate(0, -_sledHeight * _seatLine - bob * 0.5);
     canvas.rotate(steering * 0.08 + _wobble * 0.6);

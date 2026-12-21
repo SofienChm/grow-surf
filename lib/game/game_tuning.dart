@@ -38,21 +38,28 @@ abstract final class GameTuning {
   static const double closeLateralUnitFraction = 0.7;
 
   /// Seconds to pull back from the slingshot to the chase view.
-  static const double pullBackSeconds = 1.1;
+  static const double pullBackSeconds = 1.0;
 
   /// Share of the player's move across the slope that the camera follows.
-  /// Below 1 the sled visibly moves across the screen and stays there. At 1
-  /// (before 2026-12-19) the camera re-centred the sled after every slide,
-  /// which looked as if the sled was pulled back to the middle.
-  static const double cameraFollowShare = 0.5;
+  /// At 1 the sled stays in the middle of the screen and the slope moves
+  /// around it, as in Sled Surfers (2026-12-21).
+  static const double cameraFollowShare = 1;
 
-  /// Seconds the camera lags behind that share of the move.
-  static const double lateralLag = 0.3;
+  /// Seconds the camera lags behind that move.
+  static const double cameraSideLag = 0.04;
+
+  /// The camera looks the way the sled is going, like a camera hanging
+  /// behind it on a rope: this share of the sled's angle to the track, at
+  /// most [maxCameraTurn] lateral units per metre, late by the time the sled
+  /// needs for [cameraRopeMetres].
+  static const double cameraHeadingShare = 0.6;
+  static const double maxCameraTurn = 0.1;
+  static const double cameraRopeMetres = 11;
 
   /// The player never gets further than this from the middle of the view, in
   /// screen widths, so the sled stays on screen at the edges of the slope.
   static const double maxLateralLag = 0.34;
-  static const double heightLag = 0.09;
+  static const double heightLag = 0.12;
   static const double yawLag = 0.22;
   static const double pitchLag = 0.25;
 
@@ -62,13 +69,19 @@ abstract final class GameTuning {
   /// Largest shift of the horizon by the pitch, in screen heights.
   static const double maxPitchShift = 0.12;
 
-  /// Largest roll into a turn, in radians (about 4 degrees).
-  static const double maxRoll = 0.07;
+  /// Largest roll into a turn of the track, in radians (about 1 degree).
+  /// Steering does not roll the picture.
+  static const double maxRoll = 0.02;
 
-  /// Wider lens at high speed: the share by which things shrink.
-  static const double fovKick = 0.12;
-  static const double fovKickFromKmh = 60;
-  static const double fovKickFullKmh = 110;
+  /// Wider lens at high speed: the share by which things shrink, and more
+  /// while a boost lasts.
+  static const double fovKick = 0.30;
+  static const double fovKickFromKmh = 20;
+  static const double fovKickFullKmh = 120;
+  static const double boostFovKick = 0.10;
+
+  /// Soft sideways sway of the picture at full speed, in pixels.
+  static const double swayPixels = 5;
 
   /// Camera shake in design units.
   static const double hitShake = 16;
@@ -148,7 +161,7 @@ abstract final class GameTuning {
 
   /// Camera in long jumps: metres that the player rises in the picture before
   /// the camera rises too, and how far it may stay behind.
-  static const double airHeadroom = 3;
+  static const double airHeadroom = 1.2;
   static const double maxHeightLag = 2.6;
 
   /// Share by which things shrink in a long jump, and the jump height in
@@ -192,26 +205,59 @@ abstract final class GameTuning {
   static const double boostPoseFrom = 0.3;
 
   // ------------------------------------------------------------ Steering
-  /// Lateral units the sled moves when a finger slides across the whole
-  /// width of the screen. The slope is about 4.6 wide, so about three
-  /// quarters of the screen go from edge to edge.
-  static const double steerAcrossScreen = 6;
+  // Like Sled Surfers (2026-12-21): the stick turns the sled, and the sled
+  // goes the way it points. These are our own starting values, to be tuned
+  // on a phone.
 
-  /// How eagerly the sled heads for the place the finger moved it to. Also
-  /// sets how softly it starts and stops.
-  static const double steerResponsiveness = 15;
+  /// Finger offset for a full stick, in screen widths (Sled Surfers: 128 of
+  /// a 1080 wide canvas), and seconds the stick picture takes to fade.
+  static const double stickRange = 0.12;
+  static const double stickFade = 0.5;
 
-  /// How fast it can change direction. Low means sliding.
-  static const double snowGrip = 32;
-  static const double iceGrip = 4;
+  /// Turning speed at full stick, radians per second.
+  static const double maxTurnRate = 3.0;
+
+  /// Time the turning speed takes to follow the stick. Small is instant.
+  static const double turnSmoothTime = 0.08;
+
+  /// Share of the turning left in the air (Sled Surfers: 0.15).
+  static const double airSteer = 0.15;
+
+  /// No turning below this speed.
+  static const double minSteerKmh = 5;
+
+  /// Largest angle to the track in radians, slow (40 km/h and less) and fast
+  /// (100 km/h and more): about 37 and 26 degrees.
+  static const double maxHeadingSlow = 0.65;
+  static const double maxHeadingFast = 0.42;
+
+  /// Per second, how fast the sled turns back down the slope without a
+  /// finger to the side, and while steering.
+  static const double fallLineReturn = 2.5;
+  static const double fallLineReturnSteering = 0.3;
+
+  /// How fast the speed across the slope follows the angle: the grip of the
+  /// snow. Low means sliding. In the air it keeps nearly all of it.
+  static const double snowGrip = 14;
+  static const double iceGrip = 2;
+  static const double airGrip = 1;
+
+  /// Metres in one lateral unit, to turn an angle and a speed into a speed
+  /// across the slope.
+  static const double metresPerLateral = designPerLateral / designPerMetreUp;
+
+  /// A car or house hit pushes the sled aside; this is how fast the push
+  /// fades, per second.
+  static const double shoveFade = 6;
 
   // --------------------------------------------------------------- Banks
   /// The wall starts this far inside the edge and can be ridden this far out.
   static const double bankInside = 0.35;
   static const double bankRide = 0.3;
 
-  /// How fast the wall pushes back to the slope, per second.
-  static const double bankStiffness = 3.2;
+  /// How fast the wall turns the sled back to the slope: radians per second
+  /// for each lateral unit up the wall.
+  static const double bankTurn = 6;
 
   /// Sideways speed above which hitting the wall costs speed.
   static const double bankHardHit = 2.4;
@@ -264,8 +310,8 @@ abstract final class GameTuning {
   /// Releasing with less power than this puts the sled back.
   static const double minLaunchPower = 0.15;
 
-  /// How far a full sideways pull sends the player across the track.
-  static const double launchAimLateral = 0.5;
+  /// Angle to the track, in radians, of a launch with a full sideways pull.
+  static const double launchAimHeading = 0.25;
 
   // --------------------------------------------------------------- Rival
   static const double botStartLateral = 0.4;

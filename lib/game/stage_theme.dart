@@ -64,7 +64,7 @@ class StageTheme {
     this.playerLineFraction = GameTuning.playerLineFraction,
     this.lateralUnitFraction = GameTuning.lateralUnitFraction,
     this.maxPitchShift = GameTuning.maxPitchShift,
-    this.cameraFollowsJumps = false,
+    this.cameraFollowsJumps = true,
   });
 
   /// From the top of the sky to the horizon.
@@ -171,6 +171,5 @@ class StageTheme {
     playerLineFraction: 0.54,
     lateralUnitFraction: 0.31,
     maxPitchShift: 0.2,
-    cameraFollowsJumps: true,
   );
 }

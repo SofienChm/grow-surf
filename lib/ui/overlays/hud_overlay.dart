@@ -402,7 +402,9 @@ class _SteeringNumbersState extends State<_SteeringNumbers>
         padding: const EdgeInsets.all(8),
         color: Colors.black54,
         child: Text(
-          'target   ${f(player.targetLateral)}\n'
+          'stick    ${f(player.stick)}\n'
+          'angle    ${f(player.heading * 180 / math.pi)}\n'
+          'turn     ${f(player.turnRate)}\n'
           'x        ${f(player.lateral)}\n'
           'speed x  ${f(player.sideways)}\n'
           'lean     ${f(player.steering)}\n'

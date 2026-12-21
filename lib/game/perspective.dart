@@ -29,8 +29,10 @@ class Perspective {
   double _cameraLateral = 0;
   double _ground = 0;
   double _yaw = 0;
+  double _travelYaw = 0;
   double _pitch = 0;
   double _kick = 0;
+  double _boostKick = 0;
   double _roll = 0;
   double _shake = 0;
   double _clock = 0;
@@ -73,8 +75,9 @@ class Perspective {
   double get cameraLateral => _cameraLateral;
   double get travelled => _travelled;
 
-  /// Direction of view. The backdrop slides by it.
-  double get yaw => _yaw;
+  /// Direction of view, in lateral units per metre: the track's direction
+  /// and, a little late, the way the sled goes. The backdrop slides by it.
+  double get yaw => _yaw + _travelYaw;
 
   /// How strongly speed stretches the view, 0..1.
   double get kick => _kick;
@@ -100,9 +103,16 @@ class Perspective {
   /// Pixels that the point infinitely far ahead moves per unit of [yaw].
   double get yawPixels => _focal * _lateralUnit;
 
+  /// Shake after hits, and a soft slow sway at speed.
   Offset get shakeOffset =>
       Offset(math.sin(_clock * 71), math.sin(_clock * 93 + 1)) *
-      (_shake * pixelScale);
+          (_shake * pixelScale) +
+      Offset(
+        (math.sin(_clock * 1.3) * 0.6 + math.sin(_clock * 0.7) * 0.4) *
+            GameTuning.swayPixels *
+            _kick,
+        0,
+      );
 
   void resize(Vector2 size) {
     _width = size.x;
@@ -119,8 +129,10 @@ class Perspective {
     _cameraLateral = 0;
     _ground = 0;
     _yaw = 0;
+    _travelYaw = 0;
     _pitch = 0;
     _kick = 0;
+    _boostKick = 0;
     _roll = 0;
     _shake = 0;
     _air = 0;
@@ -128,14 +140,16 @@ class Perspective {
     update(0);
   }
 
-  /// Follows the player. [steering] is the sideways speed, [jumpHeight] is in
+  /// Follows the player. [heading] is the sled's angle to the track in
+  /// radians, [boost] how much of a boost is left (0..1), [jumpHeight] is in
   /// design units.
   void update(
     double dt, {
     double travelled = 0,
     double lateral = 0,
-    double steering = 0,
+    double heading = 0,
     double speedKmh = 0,
+    double boost = 0,
     double jumpHeight = 0,
     bool pulledBack = false,
   }) {
@@ -150,7 +164,7 @@ class Perspective {
     _cameraLateral = follow(
       _cameraLateral,
       lateral * GameTuning.cameraFollowShare,
-      GameTuning.lateralLag,
+      GameTuning.cameraSideLag,
     ).clamp(lateral - lag, lateral + lag);
     var height = course.height(travelled);
     if (theme.cameraFollowsJumps) {
@@ -170,6 +184,19 @@ class Perspective {
     }
     _ground = follow(_ground, height, GameTuning.heightLag);
     _yaw = follow(_yaw, course.heading(travelled), GameTuning.yawLag);
+    // Like a camera on a rope behind the sled: it swings round the way the
+    // sled goes, later at low speed.
+    final metresPerSecond = speedKmh * GameTuning.worldSpeedPerKmh;
+    final rope = (GameTuning.cameraRopeMetres / math.max(metresPerSecond, 1))
+        .clamp(0.12, 0.45);
+    _travelYaw = follow(
+      _travelYaw,
+      (math.tan(heading) /
+              GameTuning.metresPerLateral *
+              GameTuning.cameraHeadingShare)
+          .clamp(-GameTuning.maxCameraTurn, GameTuning.maxCameraTurn),
+      rope,
+    );
     // High above the snow its slope does not matter for the view.
     _pitch = follow(
       _pitch,
@@ -180,14 +207,11 @@ class Perspective {
     _kick = follow(
       _kick,
       ((speedKmh - GameTuning.fovKickFromKmh) / full).clamp(0.0, 1.0),
-      0.3,
+      0.15,
     );
+    _boostKick = follow(_boostKick, boost.clamp(0.0, 1.0), 0.15);
     final turning = course.curvature(travelled) / GameTuning.maxCurve;
-    _roll = follow(
-      _roll,
-      (turning * 0.6 + steering * 0.2).clamp(-1.0, 1.0) * GameTuning.maxRoll,
-      0.25,
-    );
+    _roll = follow(_roll, turning.clamp(-1.0, 1.0) * GameTuning.maxRoll, 0.25);
     _shake *= math.exp(-7 * dt);
     if (_shake < 0.05) _shake = 0;
     if (pulledBack) {
@@ -201,7 +225,9 @@ class Perspective {
     double mix(double chase, double near) => chase + (near - chase) * close;
 
     final lens =
-        (1 - GameTuning.fovKick * _kick) * (1 - GameTuning.airZoomOut * _air);
+        (1 - GameTuning.fovKick * _kick) *
+        (1 - GameTuning.boostFovKick * _boostKick) *
+        (1 - GameTuning.airZoomOut * _air);
     _focal = mix(GameTuning.cameraDepth, GameTuning.closeCameraDepth) * lens;
     _lateralUnit =
         math.min(_width, _height * GameTuning.maxScreenAspect) *
@@ -249,7 +275,7 @@ class Perspective {
 
   /// How far the middle of the slope is to the side of where we look.
   double bend(double depth) =>
-      course.centre(_travelled + depth) - _centre - _yaw * depth;
+      course.centre(_travelled + depth) - _centre - yaw * depth;
 
   /// Height of the snow bank at a place beside the slope, in design units.
   double bankAt(double lateral, double depth) =>

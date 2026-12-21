@@ -25,6 +25,7 @@ import 'components/scenery_component.dart';
 import 'components/slingshot_component.dart';
 import 'components/snow_effects_component.dart';
 import 'components/snowfall_component.dart';
+import 'components/stick_component.dart';
 import 'components/track_background_component.dart';
 import 'game_tuning.dart';
 import 'game_sprites.dart';
@@ -112,6 +113,10 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
 
   /// What the UI listens to.
   ValueListenable<RunStats> get stats => _stats;
+
+  /// The floating steering stick, and the finger offset for a full stick.
+  SteeringInput get stick => _touch.stick;
+  double get stickRange => _touch.stickRange;
 
   /// Slingshot power while aiming, 0..1.
   ValueListenable<double> get launchPower => _launchPower;
@@ -214,6 +219,7 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
       ..._botSprays,
       SnowfallComponent(),
     ]);
+    await camera.viewport.add(StickComponent());
     _resetTrack();
     friends.room.addListener(_withFriends.onRoomChanged);
   }
@@ -238,8 +244,11 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
         travelled: player.travelled,
         // With friends, all four are in view at the start.
         lateral: isHeldInSlingshot ? 0 : player.lateral,
-        steering: player.sideways,
+        heading: isRunning ? player.heading : 0,
         speedKmh: isRunning ? player.speedKmh : 0,
+        boost: isRunning
+            ? player.motion.boost / GameTuning.maxPickupBoostKmh
+            : 0,
         jumpHeight: player.jumpHeight,
         pulledBack: !isHeldInSlingshot,
       );

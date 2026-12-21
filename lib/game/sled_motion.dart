@@ -143,3 +143,28 @@ class SledMotion {
     return impact;
   }
 }
+
+/// Moves [current] towards [target] like a damped spring that never
+/// overshoots, as Unity's `Mathf.SmoothDamp` does. [velocity] is the speed of
+/// the last call; keep the returned one for the next.
+({double value, double velocity}) smoothDamp(
+  double current,
+  double target,
+  double velocity,
+  double smoothTime,
+  double dt,
+) {
+  final time = math.max(0.0001, smoothTime);
+  final omega = 2 / time;
+  final x = omega * dt;
+  final decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  final change = current - target;
+  final temp = (velocity + omega * change) * dt;
+  var newVelocity = (velocity - omega * temp) * decay;
+  var value = target + (change + temp) * decay;
+  if ((target - current > 0) == (value > target)) {
+    value = target;
+    newVelocity = 0;
+  }
+  return (value: value, velocity: newVelocity);
+}

@@ -115,7 +115,7 @@ coins, each player picks a character (the user will draw them later).
 | `game/stage_theme.dart` | Looks and camera of each stage: sky, fog, view distance, backdrop layers |
 | `game/stage_layout.dart` | Stage 3: the seven sections and the planned ramps |
 | `game/sled_motion.dart` | Momentum and jump physics, no drawing |
-| `game/steering_input.dart` | Adds up how far the fingers slid sideways |
+| `game/steering_input.dart` | The floating stick: one finger, offset from where it touched down |
 | `game/perspective.dart` | Chase camera: projection, lag, yaw, pitch, roll, shake, hiding behind hills |
 | `game/track_manager.dart` | Spawns rows, finds a safe lane for the bot |
 | `game/game_sprites.dart` | `Art` (all image paths) and the sprite loader |
@@ -154,8 +154,9 @@ and run it, or drop a better file with the same name into `assets/audio/`.
   positive = ahead). Component sizes are in design units; `placeOnTrack` scales.
 - The camera follows the slope: it turns, tilts and lags. The user asked for this
   on 2026-12-16 (`PROMPT_claude_cli.md`); it replaces the older rule that the
-  camera must never swing. It does not follow jumps, except in stage 3
-  (`StageTheme.cameraFollowsJumps`), where it rises to show the landing place.
+  camera must never swing. Since 2026-12-21 it follows jumps in every stage
+  (`StageTheme.cameraFollowsJumps`, before only stage 3), rising a little
+  late to show the landing place. Not yet confirmed by the user on a phone.
 - Cars, trucks and houses (`ObstacleKind.isBig`) are too high for the own jump,
   push the sled aside when hit and fade out behind the player. Only ramps clear them.
 - Stage 3 ramps have a `RampPlan`: gravity changes during the flight so that the
@@ -176,25 +177,39 @@ and run it, or drop a better file with the same name into `assets/audio/`.
 - Collisions are in track space (`TrackEntity.touches`), not Flame hitboxes.
 - Flame's camera only rolls and shakes the finished picture, so the background
   is drawn larger than the screen (`overscan`).
-- The sled follows the finger (`SteeringInput`, chosen by the user on
-  2026-12-19, "like Sled Surfers"): a sideways slide moves it as far
-  (`steerAcrossScreen` lateral units for a whole screen width), and it stays
-  where the finger stops. A finger held still does nothing. Bends no longer
-  push it outwards. It leans into a move at once and straightens up slowly.
-  This replaces hold-to-steer (half of the screen, joystick) of 2026-12-17.
-- Steering must feel immediate. On 2026-12-18 the user felt a delay; it came
-  from soft smoothing (`steerResponsiveness` 9 -> 15, `snowGrip` 22 -> 32).
-  Do not lower these again without trying it on a phone.
-  `GameSettings.steering` (0.7 to 1.4) scales how far a slide moves the sled.
-- The camera follows only half of the sled's move across the slope
-  (`cameraFollowShare`, 2026-12-19): at 1 it re-centred the sled after every
-  slide, which the user felt as "pulled back to the middle". A finger put
-  down before GO steers once the race runs. Settings has an unsaved
-  "Steering numbers" switch that shows the live steering values in the HUD.
+- Steering is like Sled Surfers (2026-12-21, from
+  `CONTROLS_CAMERA_SLED_SURFERS.md`, taken from that game's APK): a
+  floating stick (`SteeringInput`, `StickComponent`) appears where the
+  first finger touches down. Its sideways offset (full at `stickRange`
+  screen widths) sets how fast the sled **turns** (`maxTurnRate`,
+  smoothed by `smoothDamp`). The sled goes the way it points
+  (`PlayerComponent.heading`): speed across the slope is
+  `sin(heading) * speed`, following with `snowGrip` / `iceGrip` /
+  `airGrip`, so a faster sled crosses faster. Without the stick the heading
+  returns down the slope (`fallLineReturn`). In the air it turns 15%. A
+  line across the slope covers less track (`cos(heading)`). The banks turn
+  the heading back inside (`bankTurn`). This replaces "the sled follows
+  the finger" of 2026-12-19 (`sled_control_reference.dart` is a decompiled
+  copy of our own game, not of Sled Surfers; ignore it).
+  `GameSettings.steering` (0.7 to 1.4) shortens the stick range.
+  The numbers are starting values, not yet tried on a phone; tune
+  `maxTurnRate`, `turnSmoothTime`, `snowGrip`, `stickRange`, `fovKick`.
+- `PlayerComponent.steerTo` steers by itself (an autopilot that moves the
+  stick) for tests and simulations; a finger on the stick ends it. Turning
+  steering changes lanes about 3 times slower than the old steering, so the
+  simulated player looks 30 m ahead.
+- The camera keeps the sled in the middle (`cameraFollowShare` 1,
+  `cameraSideLag`) and swings round the way it goes, like a camera on a rope
+  (`cameraHeadingShare`, `maxCameraTurn`). It does not roll with steering.
+  Strong speed zoom (`fovKick`, plus `boostFovKick`) and a soft sway at
+  speed (`swayPixels`). The stick's moves before GO (the slingshot pull) do
+  not steer: it starts where the finger is at GO. A finger put down
+  before GO steers once the race runs. Settings has an unsaved "Steering
+  numbers" switch that shows stick, angle, turn rate and position in the HUD.
 - Swipe up jumps, swipe down in the air dives back to the snow (chosen by
   the user on 2026-12-19, replaces the double tap). A swipe is a quick,
   mostly vertical move (`swipeDistance`, `swipeTime`, `swipeUpright`), one
-  per touch; its sideways part still steers. It is detected from the drag
+  per touch; its sideways part still moves the stick. It is detected from the drag
   callbacks on purpose: a separate recognizer would delay steering. A dive
   also cancels a stage 3 ramp's planned flight (`RampPlan`).
 - The snow beside the slope rises like a half-pipe (`Course.bankHeight`);
@@ -275,6 +290,14 @@ Done on 2026-12-19 (tests and rendered frames, not yet on a phone):
 characters and sleds to choose in races with friends; the sled follows the
 finger instead of hold-to-steer. The new rules
 (`look` up to 4, `sled`) must be deployed before this version is released.
+
+Done on 2026-12-21 (tests and rendered frames, not yet on a phone):
+Sled Surfers steering (floating stick, the sled turns and goes where it
+points) and camera (sled in the middle, swings with the sled, follows jumps
+in every stage, stronger speed zoom). The career simulations still lose the
+first 3 to 5 runs in stages 1 and 2 and the first 2 in stage 3 (one stage 3
+career loses its 2nd run by only 10 m). `*.xapk` and `*.apk` are
+git-ignored: the Sled Surfers APK in the project folder must never be pushed.
 
 Next or open:
 

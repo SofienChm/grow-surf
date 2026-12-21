@@ -155,7 +155,7 @@ void _playRace(GrowSurfersGame game, Random random, {double missRate = 0.3}) {
     final pickups =
         game.track.entities
             .whereType<CollectibleComponent>()
-            .where((e) => e.depth > 0.5 && e.depth < 18 && !e.isRemoving)
+            .where((e) => e.depth > 3 && e.depth < 30 && !e.isRemoving)
             .toList()
           ..sort((a, b) => a.depth.compareTo(b.depth));
     if (pickups.isNotEmpty) {
@@ -219,26 +219,30 @@ void main() {
       expect(horizons.reduce(min), lessThan(0.22));
     });
 
-    test('it follows a little late, never rigidly', () {
+    test('it keeps the sled in the middle, a little late', () {
       final view = viewFrom(0);
-      view.update(_frame, lateral: 0.3, pulledBack: true);
-      expect(view.cameraLateral, inExclusiveRange(0, 0.1));
-      for (var i = 0; i < 120; i++) {
+      view.update(_frame, lateral: 1, pulledBack: true);
+      expect(view.cameraLateral, inExclusiveRange(0, 1));
+      for (var i = 0; i < 30; i++) {
         view.update(_frame, lateral: 1, pulledBack: true);
       }
-      // It follows only part of the way, so a sled that moved across the
-      // slope stays there on screen instead of being put back in the middle.
-      expect(view.cameraLateral, closeTo(GameTuning.cameraFollowShare, 0.01));
       final offCentre = view.screenX(1, 0) - view.width / 2;
-      expect(offCentre, greaterThan(view.width * 0.15));
-      // At the edge of the slope it is still well inside the screen.
-      for (var i = 0; i < 120; i++) {
-        view.update(_frame, lateral: 2.6, pulledBack: true);
+      expect(offCentre.abs(), lessThan(view.width * 0.03));
+    });
+
+    test('it swings round the way the sled goes, and does not roll', () {
+      double yawWith(double heading) {
+        final view = viewFrom(0, speed: 80);
+        for (var i = 0; i < 60; i++) {
+          view.update(_frame, heading: heading, speedKmh: 80, pulledBack: true);
+        }
+        expect(view.roll.abs(), lessThan(0.001), reason: 'straight start');
+        return view.yaw;
       }
-      expect(
-        view.screenX(2.6, 0) - view.width / 2,
-        lessThanOrEqualTo(view.width * GameTuning.maxLateralLag + 0.5),
-      );
+
+      final straight = yawWith(0);
+      expect(yawWith(0.4), greaterThan(straight + 0.02));
+      expect(yawWith(-0.4), lessThan(straight - 0.02));
     });
 
     test('things behind a hill are hidden', () {
@@ -259,7 +263,7 @@ void main() {
     test('speed makes the lens wider', () {
       final slow = viewFrom(0, speed: 40);
       final fast = viewFrom(0, speed: 110);
-      expect(fast.lateralUnit, lessThan(slow.lateralUnit * 0.95));
+      expect(fast.lateralUnit, lessThan(slow.lateralUnit * 0.85));
     });
   });
 
@@ -962,22 +966,27 @@ void main() {
     expect(game.phase, GamePhase.home);
   });
 
-  testWidgets('a long slide stops softly at the edge', (tester) async {
+  testWidgets('holding the stick to one side stops at the edge', (
+    tester,
+  ) async {
     final game = await _startGame(tester);
     game.track.useOnly(const []);
     final player = game.player;
-    final finger = await tester.startGesture(const Offset(400, 600));
-    for (var i = 0; i < 12; i++) {
-      await finger.moveBy(const Offset(-30, 0));
+    final finger = await tester.startGesture(const Offset(300, 600));
+    await finger.moveBy(const Offset(-150, 0));
+    for (var i = 0; i < 300; i++) {
       game.update(_frame);
+      final edge = game.perspective.course.halfWidth(player.travelled);
+      expect(player.lateral, greaterThanOrEqualTo(-edge - GameTuning.bankRide));
     }
-    for (var i = 0; i < 90; i++) {
-      game.update(_frame);
-    }
-    await finger.up();
     final edge = game.perspective.course.halfWidth(player.travelled);
-    expect(player.lateral, inInclusiveRange(-edge - 0.05, -edge + 0.35));
-    expect(player.sideways.abs(), lessThan(0.3));
+    expect(player.lateral, lessThan(-edge + 0.4));
+    await finger.up();
+    for (var i = 0; i < 180; i++) {
+      game.update(_frame);
+    }
+    // The wall turns it back onto the slope.
+    expect(player.lateral, greaterThan(-edge));
   });
 
   testWidgets('holding on into a wall of stage 3 costs speed, once', (
@@ -1008,61 +1017,129 @@ void main() {
     expect(game.isRunning, isTrue);
   });
 
-  testWidgets('the sled follows the finger and stays where it stops', (
+  testWidgets('the stick turns the sled, which goes the way it points', (
     tester,
   ) async {
     final game = await _startGame(tester);
     game.track.useOnly(const []);
     final player = game.player;
-    void play(int frames) {
-      for (var i = 0; i < frames; i++) {
+    void play(double seconds) {
+      for (var t = 0.0; t < seconds; t += _frame) {
         game.update(_frame);
       }
     }
 
-    play(30); // Out of the slingshot.
-    final start = player.lateral;
+    play(0.5); // Out of the slingshot.
     // A finger held still does nothing.
-    final finger = await tester.startGesture(const Offset(380, 600));
-    play(30);
-    expect(player.lateral, closeTo(start, 0.05));
+    final finger = await tester.startGesture(const Offset(200, 600));
+    play(0.3);
+    expect(player.heading.abs(), lessThan(0.02));
+    final start = player.lateral;
 
-    // Slides a quarter of the screen to the left: the sled follows quickly.
-    final quarter = 412 / 4;
-    final expected = GameTuning.steerAcrossScreen / 4;
-    await finger.moveBy(Offset(-quarter, 0));
-    play(6);
-    expect(player.lateral, lessThan(start - expected * 0.5));
-    play(30);
-    expect(player.lateral, closeTo(start - expected, 0.05));
-    // Stays there while the finger rests, also through turns.
-    play(120);
-    expect(player.lateral, closeTo(start - expected, 0.05));
-    expect(player.steering.abs(), lessThan(0.1), reason: 'straightened up');
-
-    // Back to the right at once.
-    await finger.moveBy(Offset(quarter / 2, 0));
-    play(6);
-    expect(player.sideways, greaterThan(1));
+    // Held to the right: it turns right, more and more.
+    await finger.moveBy(Offset(game.stickRange * 2, 0));
+    play(0.15);
+    expect(player.turnRate, greaterThan(1));
     expect(player.steering, greaterThan(0.1), reason: 'leans into it');
+    play(0.35);
+    expect(player.heading, greaterThan(0.3));
+    expect(player.lateral, greaterThan(start + 0.3));
+
+    // Let go: it keeps its line a moment, then turns back down the slope.
     await finger.up();
-    play(30);
-    expect(player.lateral, closeTo(start - expected / 2, 0.05));
+    play(0.1);
+    expect(player.sideways, greaterThan(1));
+    play(2.5);
+    expect(player.heading.abs(), lessThan(0.05));
+    final settled = player.lateral;
+    play(0.5);
+    expect(player.lateral, closeTo(settled, 0.15));
   });
 
-  test('slides are added up until the game takes them', () {
+  testWidgets('faster sleds cross faster; in the air it turns little', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    game.track.useOnly(const []);
+    final player = game.player;
+
+    // The same angle at two speeds.
+    double crossing(double boost) {
+      player
+        ..lateral = 0
+        ..heading = 0.3
+        ..motion.boost = boost;
+      final from = player.lateral;
+      for (var i = 0; i < 20; i++) {
+        player.heading = 0.3;
+        player.advance(_frame);
+      }
+      return player.lateral - from;
+    }
+
+    final slow = crossing(-10);
+    final fast = crossing(40);
+    expect(fast, greaterThan(slow * 1.3));
+
+    // Full stick for a fifth of a second, on the snow and in the air.
+    double turned() {
+      player.heading = 0;
+      for (var i = 0; i < 12; i++) {
+        player.stick = 1;
+        player.advance(_frame);
+      }
+      return player.heading;
+    }
+
+    for (var i = 0; i < 30; i++) {
+      player.advance(_frame); // Rest after landing.
+    }
+    final onSnow = turned();
+    for (var i = 0; i < 30; i++) {
+      player
+        ..stick = 0
+        ..advance(_frame); // The turning stops.
+    }
+    player
+      ..heading = 0
+      ..hop();
+    final inAir = turned();
+    expect(player.isAirborne, isTrue);
+    expect(inAir, lessThan(onSnow * 0.25));
+  });
+
+  test('the stick goes as far as the finger, up to its range', () {
     final input = SteeringInput()
-      ..press(1)
-      ..move(1, 10)
-      ..press(2)
-      ..move(2, -4)
-      ..move(3, 50); // Not pressed.
-    expect(input.take(), 6);
-    expect(input.take(), 0);
+      ..press(1, 100, 500)
+      ..move(1, 25)
+      ..press(2, 300, 500) // A second finger does not take over.
+      ..move(2, -80);
+    expect(input.value(50), 0.5);
+    input.move(1, 100);
+    expect(input.value(50), 1);
+    input.release(2);
+    expect(input.isActive, isTrue);
+    input.release(1);
+    expect(input.value(50), 0);
+    expect(input.isActive, isFalse);
     input
-      ..release(1)
-      ..move(1, 10);
-    expect(input.take(), 0);
+      ..press(3, 0, 0)
+      ..move(3, -20);
+    expect(input.value(40), -0.5);
+  });
+
+  test('smooth damping reaches its target without overshooting', () {
+    var value = 0.0;
+    var velocity = 0.0;
+    var highest = 0.0;
+    for (var i = 0; i < 60; i++) {
+      final next = smoothDamp(value, 1, velocity, 0.08, _frame);
+      value = next.value;
+      velocity = next.velocity;
+      highest = max(highest, value);
+    }
+    expect(value, closeTo(1, 0.001));
+    expect(highest, lessThanOrEqualTo(1));
   });
 
   testWidgets('a swipe up jumps; taps, slides and slow moves do not', (
@@ -1140,10 +1217,14 @@ void main() {
 
     await play(5);
     expect(seen, contains(Pose.boost));
-    await play(10, () => player.steerBy(-0.08));
+    final finger = await tester.startGesture(const Offset(206, 600));
+    await finger.moveBy(const Offset(-100, 0));
+    await play(10);
     expect(seen, contains(Pose.leanLeft));
-    await play(16, () => player.steerBy(0.08));
+    await finger.moveBy(const Offset(200, 0));
+    await play(16);
     expect(seen, contains(Pose.leanRight));
+    await finger.up();
     await play(40);
     player.hop();
     await play(70);
@@ -1181,7 +1262,7 @@ void main() {
       final player = game.player;
       expect(player.position.x, inInclusiveRange(60, 412 - 60));
       if (player.travelled > 60) {
-        expect(player.position.y / 915, inInclusiveRange(0.35, 0.62));
+        expect(player.position.y / 915, inInclusiveRange(0.35, 0.64));
       }
       // Never through the bank.
       expect(
@@ -1202,9 +1283,9 @@ void main() {
       game.update(_frame);
     }
     expect(game.player.scale.x, lessThan(close * 0.65));
-    // The sled is small: 12 to 15% of the screen width.
+    // The sled is small: 8 to 15% of the screen width, smaller at speed.
     final sledWidth = 116 * game.player.scale.x;
-    expect(sledWidth / 412, inInclusiveRange(0.1, 0.15));
+    expect(sledWidth / 412, inInclusiveRange(0.08, 0.15));
   });
 
   testWidgets('ramps pay air time, own hops do not', (tester) async {
@@ -1374,7 +1455,7 @@ void main() {
           '${stats.outcome.name[0]}${stats.leadOverBot.round()}'
           '/${game.lastReward!.total}',
         );
-        if (runs <= 2) expect(stats.outcome, RunOutcome.lost);
+        if (runs <= 2) expect(stats.outcome, RunOutcome.lost, reason: '$log');
         await tester.tap(find.text('Continue'));
         await tester.pump();
         // Always buys the cheapest affordable upgrade.
@@ -2048,7 +2129,7 @@ void main() {
       expect(find.text('TAP TO PLAY'), findsOneWidget);
     });
 
-    testWidgets('quicker steering moves further for the same slide', (
+    testWidgets('quicker steering turns harder for the same move', (
       tester,
     ) async {
       Future<double> crossing(double steering) async {
@@ -2056,10 +2137,12 @@ void main() {
         game.settings.setSteering(steering);
         game.track.useOnly(const []);
         final start = game.player.lateral;
-        await tester.dragFrom(const Offset(150, 600), const Offset(60, 0));
-        for (var i = 0; i < 60; i++) {
+        final finger = await tester.startGesture(const Offset(150, 600));
+        await finger.moveBy(const Offset(25, 0));
+        for (var i = 0; i < 30; i++) {
           game.update(_frame);
         }
+        await finger.up();
         return game.player.lateral - start;
       }
 

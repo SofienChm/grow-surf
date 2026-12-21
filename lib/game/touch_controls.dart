@@ -1,17 +1,27 @@
 part of 'grow_surfers_game.dart';
 
 /// Turns touches into the player's actions: the slingshot pull while aiming,
-/// steering and swipes while racing.
+/// the floating stick and swipes while racing.
 ///
 /// A quick flick up jumps, a quick flick down in the air dives back to the
 /// snow. Swipes are found here by hand from the drag callbacks, because a
 /// separate recognizer would make steering wait until it knows what a touch
-/// is. The sideways part of a swipe still steers.
+/// is. The sideways part of a swipe still moves the stick.
 class _TouchControls {
   _TouchControls(this.game);
 
   final GrowSurfersGame game;
   final SteeringInput _steering = SteeringInput();
+
+  /// The stick, for drawing it.
+  SteeringInput get stick => _steering;
+
+  /// Finger offset in pixels for a full stick. A higher steering setting
+  /// makes it shorter, so the same move turns harder.
+  double get stickRange =>
+      GameTuning.stickRange *
+      game.perspective.width /
+      game.settings.steering.value;
 
   /// Fingers that may still become a swipe: when they touched down and how
   /// far they moved since. A finger leaves once it swiped or took too long.
@@ -23,16 +33,10 @@ class _TouchControls {
     _steering.clear();
   }
 
-  /// Moves the player as far as the fingers slid. Once per physics step.
+  /// Gives the player the stick. Once per physics step.
   void steer() {
-    final pixels = _steering.take();
-    if (pixels == 0) return;
-    game.player.slide(
-      pixels /
-          game.perspective.width *
-          GameTuning.steerAcrossScreen *
-          game.settings.steering.value,
-    );
+    if (_steering.isActive) game.player.takeStick();
+    game.player.stick = _steering.value(stickRange);
   }
 
   void start(DragStartEvent event) {
@@ -40,7 +44,8 @@ class _TouchControls {
     // with friends): it steers as soon as the race runs, not only the next
     // one. Moves before that still go to the slingshot, see [move].
     if (game.isRunning || game.phase == GamePhase.aiming) {
-      _steering.press(event.pointerId);
+      final at = event.canvasPosition;
+      _steering.press(event.pointerId, at.x, at.y);
     }
     if (game.isRunning) {
       _swipes[event.pointerId] = (since: game._clock, dx: 0, dy: 0);
@@ -53,6 +58,10 @@ class _TouchControls {
       _steering.move(event.pointerId, delta.x);
       _checkSwipe(event.pointerId, delta.x, delta.y);
     } else if (game.phase == GamePhase.aiming) {
+      // The pull does not steer: the stick starts where the finger is at GO.
+      _steering
+        ..move(event.pointerId, delta.x)
+        ..recentre();
       final pull = game.player.pull;
       final maxPull = game._maxPull;
       pull.setValues(

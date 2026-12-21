@@ -8,6 +8,7 @@ import '../../models/player_profile.dart';
 import '../../services/game_feedback.dart';
 import '../game_sprites.dart';
 import '../game_tuning.dart';
+import '../sled_motion.dart';
 import 'collectible_component.dart';
 import 'obstacle_component.dart';
 import 'racer_component.dart';
@@ -25,8 +26,24 @@ class PlayerComponent extends RacerComponent {
   /// Screen offset while held back in the slingshot.
   final Vector2 pull = Vector2.zero();
 
-  double _targetLateral = 0;
+  /// The floating stick, -1 (left) to 1 (right), set by the touch controls.
+  double stick = 0;
+
+  /// Angle to the track in radians, positive to the right. The sled goes
+  /// the way it points.
+  @override
+  double heading = 0;
+
+  double _turnRate = 0;
+  double _turnRateSpeed = 0;
   double _sideways = 0;
+
+  /// A push aside by a car or house, lateral units per second.
+  double _shove = 0;
+
+  /// A place across the slope to steer to by itself, instead of the stick.
+  /// Used by tests and simulations; a finger on the stick ends it.
+  double? _aimAt;
   double _stumbleLeft = 0;
   double? _visualScale;
   bool _hopping = false;
@@ -77,8 +94,8 @@ class PlayerComponent extends RacerComponent {
   /// Speed across the slope, in lateral units per second.
   double get sideways => _sideways;
 
-  /// The place across the slope the finger moved the sled to.
-  double get targetLateral => _targetLateral;
+  /// Turning speed in radians per second.
+  double get turnRate => _turnRate;
 
   bool get isOnIce =>
       !isAirborne && game.perspective.course.isIce(travelled, lateral);
@@ -106,8 +123,13 @@ class PlayerComponent extends RacerComponent {
     totalAirTime = 0;
     currentAirTime = 0;
     pull.setZero();
-    _targetLateral = lateral;
+    stick = 0;
+    heading = 0;
+    _turnRate = 0;
+    _turnRateSpeed = 0;
     _sideways = 0;
+    _shove = 0;
+    _aimAt = null;
     _stumbleLeft = 0;
     _hopping = false;
     _onBank = false;
@@ -119,30 +141,25 @@ class PlayerComponent extends RacerComponent {
   /// Leaves the slingshot. [power] is 0..1, [aim] is -1 (left) to 1 (right).
   void launch({required double power, required double aim}) {
     motion.boost = _profile.launchBoostKmh * power;
-    steerBy(aim * GameTuning.launchAimLateral);
+    heading = aim * GameTuning.launchAimHeading;
     kickSquash(2.5);
-  }
-
-  /// Moves the place the sled heads for by [by] lateral units, as a sliding
-  /// finger does. The sled stays there until the finger slides again.
-  void slide(double by) {
-    if (by == 0) return;
-    // Stops softly at the edge, but runs into the walls of stage 3.
-    final limit = _isWalled ? _edge + GameTuning.bankRide : _edge - 0.05;
-    final room = limit - _targetLateral * by.sign;
-    if (room > 0) steerBy(by.sign * math.min(by.abs(), room));
   }
 
   bool get _isWalled =>
       game.perspective.course.layout?.sectionAt(travelled).isWalled ?? false;
 
-  void steerBy(double lateralDelta) => steerTo(_targetLateral + lateralDelta);
-
-  /// Heads for a place across the slope, at most a bit up the bank.
+  /// Steers by itself to a place across the slope, at most a bit up the
+  /// bank, as a player with the stick would. For tests and simulations.
   void steerTo(double target) {
     final limit = _edge + GameTuning.bankRide;
-    _targetLateral = target.clamp(-limit, limit);
+    _aimAt = target.clamp(-limit, limit);
   }
+
+  void steerBy(double lateralDelta) =>
+      steerTo((_aimAt ?? lateral) + lateralDelta);
+
+  /// A finger took the stick: no more steering by itself.
+  void takeStick() => _aimAt = null;
 
   double get _edge => game.perspective.course.halfWidth(travelled);
 
@@ -176,27 +193,67 @@ class PlayerComponent extends RacerComponent {
     );
     final from = travelled;
     final metresPerSecond = speedKmh * GameTuning.worldSpeedPerKmh;
-    travelled += metresPerSecond * dt;
+    // A line across the slope covers less of the track.
+    travelled += metresPerSecond * math.cos(heading) * dt;
     _stumbleLeft = math.max(0, _stumbleLeft - dt);
     pull.scale(math.exp(-18 * dt)); // Snaps forward out of the slingshot.
 
-    _steer(dt, onIce: onIce);
+    _steer(dt, onIce: onIce, metresPerSecond: metresPerSecond);
     _moveUpAndDown(dt, slope * metresPerSecond * GameTuning.designPerMetreUp);
-    animate(dt, sideways: _sideways);
+    // The body leans with the turning, not with the stick.
+    animate(dt, sideways: 2 * _turnRate / GameTuning.maxTurnRate);
     _touchThings(from);
   }
 
-  void _steer(double dt, {required bool onIce}) {
-    // The half-pipe wall leads back to the slope.
+  /// The stick turns the sled; the sled goes the way it points, as fast
+  /// across the slope as its angle and speed give, once the snow grips.
+  void _steer(
+    double dt, {
+    required bool onIce,
+    required double metresPerSecond,
+  }) {
+    final speed = speedKmh;
+    final input = _aimAt == null ? stick : _autoStick(metresPerSecond);
+
+    // 1. Turning speed, softly following the stick; little in the air.
+    final fast = ((speed - 40) / 60).clamp(0.0, 1.0);
+    final limit = lerpDouble(
+      GameTuning.maxHeadingSlow,
+      GameTuning.maxHeadingFast,
+      fast,
+    )!;
+    var wantedTurn =
+        input * GameTuning.maxTurnRate * (isAirborne ? GameTuning.airSteer : 1);
+    if (speed < GameTuning.minSteerKmh) wantedTurn = 0;
+    // Turns more slowly near the largest angle, so it never hits it hard.
+    if (wantedTurn * heading > 0) {
+      final share = (heading / limit).abs().clamp(0.0, 1.0);
+      wantedTurn *= 1 - share * share;
+    }
+    final turn = smoothDamp(
+      _turnRate,
+      wantedTurn,
+      _turnRateSpeed,
+      GameTuning.turnSmoothTime,
+      dt,
+    );
+    _turnRate = turn.value;
+    _turnRateSpeed = turn.velocity;
+
+    // 2. Angle: turns, and slowly comes back down the slope by itself.
+    heading += _turnRate * dt;
+    final back = input.abs() < 0.05
+        ? GameTuning.fallLineReturn
+        : GameTuning.fallLineReturnSteering;
+    heading *= math.exp(-back * dt);
+
+    // The half-pipe wall turns the sled back to the slope.
     final edge = _edge;
     final wallFrom = edge - 0.05;
-    final over = _targetLateral.abs() - wallFrom;
-    if (over > 0) {
-      _targetLateral -=
-          _targetLateral.sign *
-          over *
-          (1 - math.exp(-GameTuning.bankStiffness * dt));
-    }
+    final over = lateral.abs() - wallFrom;
+    if (over > 0) heading -= lateral.sign * GameTuning.bankTurn * over * dt;
+    heading = heading.clamp(-limit, limit);
+
     final onBank = lateral.abs() > wallFrom;
     final isWall = _isWalled;
     final hardHit = isWall ? GameTuning.wallHardHit : GameTuning.bankHardHit;
@@ -214,16 +271,37 @@ class PlayerComponent extends RacerComponent {
     }
     _onBank = onBank;
 
-    // Steering changes the sideways speed; on ice only slowly.
-    final wanted = (_targetLateral - lateral) * GameTuning.steerResponsiveness;
-    final grip = onIce ? GameTuning.iceGrip : GameTuning.snowGrip;
+    // 3. Speed across the slope follows the angle; on ice only slowly.
+    final wanted =
+        math.sin(heading) * metresPerSecond / GameTuning.metresPerLateral;
+    final grip = isAirborne
+        ? GameTuning.airGrip
+        : onIce
+        ? GameTuning.iceGrip
+        : GameTuning.snowGrip;
     _sideways += (wanted - _sideways) * (1 - math.exp(-grip * dt));
-    lateral += _sideways * dt;
-    final limit = edge + GameTuning.bankRide;
-    if (lateral.abs() > limit) {
-      lateral = lateral.sign * limit;
-      _sideways = 0;
+    lateral += (_sideways + _shove) * dt;
+    _shove *= math.exp(-GameTuning.shoveFade * dt);
+    final wall = edge + GameTuning.bankRide;
+    if (lateral.abs() > wall) {
+      // Against the wall: nothing more pushes outwards, so nothing jitters.
+      final side = lateral.sign;
+      lateral = side * wall;
+      if (_sideways * side > 0) _sideways = 0;
+      if (heading * side > 0) heading = 0;
+      if (_turnRate * side > 0) _turnRate = 0;
+      _shove = 0;
     }
+  }
+
+  /// The stick a player would hold to get to [_aimAt].
+  double _autoStick(double metresPerSecond) {
+    final across = ((_aimAt! - lateral) * 5).clamp(-6.0, 6.0);
+    final sine =
+        (across * GameTuning.metresPerLateral / math.max(metresPerSecond, 1))
+            .clamp(-0.9, 0.9);
+    final wantedHeading = math.asin(sine);
+    return ((wantedHeading - heading) * 8 - _turnRate * 0.3).clamp(-1.0, 1.0);
   }
 
   /// [groundRate] is how fast the snow rises under the sled.
@@ -371,6 +449,12 @@ class PlayerComponent extends RacerComponent {
     final gap = obstacle.halfWidth + touchHalfWidth + 0.1;
     final side = lateral < obstacle.lateral ? -1 : 1;
     final nearer = obstacle.lateral + side * gap;
-    steerTo(nearer.abs() <= _edge ? nearer : obstacle.lateral - side * gap);
+    final to = nearer.abs() <= _edge ? nearer : obstacle.lateral - side * gap;
+    // A push that fades out exactly at that place.
+    _shove = (to - lateral) * GameTuning.shoveFade;
+    _sideways = 0;
+    heading = 0;
+    _turnRate = 0;
+    if (_aimAt != null) _aimAt = to;
   }
 }
