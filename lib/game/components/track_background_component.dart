@@ -72,6 +72,25 @@ class TrackBackgroundComponent extends Component
     maxRows: 90,
   );
 
+  // Stage 5: a railway across the way. Along it (metres from its near
+  // edge, colour): a bed of grey gravel with two dark rails on it. Each
+  // colour change comes twice, so that the edges are sharp.
+  static const int _gravel = 0xFF8E939B;
+  static const int _rail = 0xFF3A3D44;
+  static const List<(double, int)> _railProfile = [
+    (0, _gravel),
+    (0.9, _gravel),
+    (0.9, _rail),
+    (1.08, _rail),
+    (1.08, _gravel),
+    (2.2, _gravel),
+    (2.2, _rail),
+    (2.38, _rail),
+    (2.38, _gravel),
+    (3.2, _gravel),
+  ];
+  final GroundStrip _railStrip = GroundStrip(columns: 5, maxRows: 40);
+
   // Stage 4: the lava river. Across it (share of the width, colour,
   // opacity): glowing snow, dark crust at the shores, bright lava between.
   static const int _lavaCrust = 0xFF3B1D15;
@@ -122,6 +141,10 @@ class TrackBackgroundComponent extends Component
     Biome.ledge,
     Biome.cliff,
     Biome.downtown,
+    Biome.junctionStreet,
+    Biome.highway,
+    Biome.bigCliff,
+    Biome.railValley,
   }.contains(game.perspective.course.biomeAt(game.player.travelled));
 
   @override
@@ -140,6 +163,7 @@ class TrackBackgroundComponent extends Component
     if (view.course.isStreet) _renderStreet(canvas, view, travelled);
     _renderIce(canvas, view, travelled);
     if (view.course.lava.isNotEmpty) _renderLava(canvas, view, travelled);
+    if (view.course.rails.isNotEmpty) _renderRails(canvas, view, travelled);
     _renderMarks(canvas, view, travelled);
     _renderFarShadow(canvas, view);
     _renderFinishLine(canvas, view, view.course.raceLength - travelled);
@@ -455,6 +479,28 @@ class TrackBackgroundComponent extends Component
     }
     _iceStrip.draw(canvas);
     canvas.drawPath(_path, _crack);
+  }
+
+  /// Stage 5: gravel and two rails across the whole way and up the banks.
+  void _renderRails(Canvas canvas, Perspective view, double travelled) {
+    final course = view.course;
+    _railStrip.clear();
+    for (final at in course.rails) {
+      final near = at - travelled;
+      if (near + 3.2 < GameTuning.despawnDepth) continue;
+      if (near > view.theme.drawDepth) continue;
+      _railStrip.lift();
+      for (final (offset, color) in _railProfile) {
+        if (!_railStrip.startRow()) break;
+        final depth = near + offset;
+        final reach = course.halfWidth(at) + 2.5;
+        final tone = mixColors(color, view.theme.fog, view.theme.fogAt(depth));
+        for (final share in const [-1.0, -0.5, 0.0, 0.5, 1.0]) {
+          _railStrip.add(view, share * reach, depth, tone);
+        }
+      }
+    }
+    _railStrip.draw(canvas);
   }
 
   /// Glowing lava across the whole way and up the banks, with a soft glow

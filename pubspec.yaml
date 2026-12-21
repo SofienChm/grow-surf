@@ -77,6 +77,7 @@ flutter:
     - assets/images/sleds/
     - assets/images/stage3/
     - assets/images/stage4/
+    - assets/images/stage5/
     - assets/audio/
 
   fonts:

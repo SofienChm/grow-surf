@@ -47,6 +47,7 @@ class StageSection {
     this.ramps = const [],
     this.isWalled = false,
     this.lava = const [],
+    this.rails = const [],
   });
 
   final Biome biome;
@@ -70,6 +71,10 @@ class StageSection {
   /// Lava across the way, from and to in metres from the start of the
   /// section. Lies under a ramp's flight; a sled on the ground there is hurt.
   final List<({double from, double to})> lava;
+
+  /// Railways across the way, in metres from the start of the section.
+  /// Only looks: the sled rides over them.
+  final List<double> rails;
 }
 
 /// A designed stage: the sections always come in the same order. Only small
@@ -100,6 +105,17 @@ class StageLayout {
       for (final pool in section.lava) {
         result.add((from: start + pool.from, to: start + pool.to));
       }
+      start += section.length;
+    }
+    return result;
+  }
+
+  /// Metres from the start line to each railway.
+  List<double> get railDistances {
+    var start = 0.0;
+    final result = <double>[];
+    for (final section in sections) {
+      result.addAll(section.rails.map((at) => start + at));
       start += section.length;
     }
     return result;
@@ -294,6 +310,110 @@ class StageLayout {
       grade: -0.04,
       pieces: [CoursePiece.straight, CoursePiece.curve],
       obstacles: [ObstacleKind.mossRock, ObstacleKind.snowdrift],
+    ),
+  ]);
+
+  /// Stage 5, races with friends only: the shape of our level 8 (see
+  /// STAGE5_FROST_JUNCTION.md). A city street, a first drop, a plateau of
+  /// pines, a second drop between ice, a wide highway, a campsite on the
+  /// cliff top, the big cliff, and the valley with a railway crossing.
+  static const StageLayout frostJunction = StageLayout([
+    StageSection(
+      biome: Biome.junctionStreet,
+      length: 380,
+      halfWidth: 2.8,
+      grade: -0.02,
+      pieces: [CoursePiece.straight, CoursePiece.bumps, CoursePiece.curve],
+      obstacles: [
+        ObstacleKind.buriedCar,
+        ObstacleKind.hydrant,
+        ObstacleKind.snowdrift,
+      ],
+      rowSpacing: 24,
+      ramps: [RampPlan(250, flight: 50, drop: 6)],
+    ),
+    StageSection(
+      biome: Biome.firstDrop,
+      length: 180,
+      halfWidth: 3.4,
+      grade: -0.07,
+      pieces: [CoursePiece.bumps],
+      obstacles: [ObstacleKind.boulder, ObstacleKind.snowdrift],
+      ramps: [RampPlan(30, flight: 88, drop: 30, width: 300)],
+    ),
+    StageSection(
+      biome: Biome.pinePlateau,
+      length: 340,
+      halfWidth: 3.2,
+      grade: -0.03,
+      pieces: [CoursePiece.bumps, CoursePiece.curve, CoursePiece.ice],
+      obstacles: [
+        ObstacleKind.boulder,
+        ObstacleKind.roundTree,
+        ObstacleKind.snowdrift,
+        ObstacleKind.snowman,
+      ],
+      ramps: [RampPlan(170, flight: 55, drop: 10)],
+    ),
+    StageSection(
+      biome: Biome.iceSteps,
+      length: 160,
+      halfWidth: 2.4,
+      grade: -0.06,
+      pieces: [CoursePiece.straight],
+      obstacles: [ObstacleKind.boulder, ObstacleKind.snowdrift],
+      ramps: [RampPlan(30, flight: 92, drop: 34, width: 260)],
+      isWalled: true,
+    ),
+    StageSection(
+      biome: Biome.highway,
+      length: 450,
+      halfWidth: 3.4,
+      grade: -0.02,
+      pieces: [CoursePiece.straight, CoursePiece.bumps],
+      obstacles: [
+        ObstacleKind.bus,
+        ObstacleKind.truck,
+        ObstacleKind.buriedCar,
+        ObstacleKind.snowdrift,
+      ],
+      rowSpacing: 26,
+      ramps: [
+        RampPlan(140, flight: 52, drop: 7),
+        RampPlan(300, flight: 52, drop: 7, isPink: true),
+      ],
+    ),
+    StageSection(
+      biome: Biome.campsite,
+      length: 130,
+      halfWidth: 3.0,
+      grade: -0.03,
+      pieces: [CoursePiece.straight],
+      obstacles: [ObstacleKind.snowdrift, ObstacleKind.snowman],
+    ),
+    StageSection(
+      biome: Biome.bigCliff,
+      length: 250,
+      halfWidth: 3.4,
+      grade: -0.04,
+      pieces: [],
+      obstacles: [],
+      ramps: [RampPlan(0, flight: 200, drop: 118, width: 360)],
+    ),
+    StageSection(
+      biome: Biome.railValley,
+      length: 510,
+      halfWidth: 3.0,
+      grade: -0.02,
+      pieces: [CoursePiece.straight, CoursePiece.bumps, CoursePiece.curve],
+      obstacles: [
+        ObstacleKind.boulder,
+        ObstacleKind.roundTree,
+        ObstacleKind.hydrant,
+        ObstacleKind.snowman,
+      ],
+      ramps: [RampPlan(110, flight: 52, drop: 7)],
+      rails: [300],
     ),
   ]);
 }

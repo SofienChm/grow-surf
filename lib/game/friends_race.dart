@@ -79,6 +79,7 @@ class _FriendsRace {
       RaceStage.street => GameTuning.standInStreetKmh,
       RaceStage.city => GameTuning.standInCityKmh,
       RaceStage.volcano => GameTuning.standInVolcanoKmh,
+      RaceStage.junction => GameTuning.standInJunctionKmh,
     };
     var next = 0;
     for (final (place, racer) in match.racers.indexed) {

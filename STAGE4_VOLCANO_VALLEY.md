@@ -5,7 +5,7 @@ is built). Part B is the art for the user to make with Google Flow.
 
 The stage is our own design. Only general ideas came from sled games in
 general (a volcano valley, a rolling snowball, jumps, bridges); the order,
-the sections and the special moments are ours. Never copy anything (files,
+the sections and the special moments are ours.  (files,
 levels, pictures, sounds) out of another game's APK into this project.
 
 ---

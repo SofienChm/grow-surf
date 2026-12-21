@@ -13,6 +13,7 @@ import 'fog_painter.dart';
 
 part 'city_scenery.dart';
 part 'volcano_scenery.dart';
+part 'junction_scenery.dart';
 
 /// Trees, houses, windmills, presents and more on both sides of the slope.
 ///
@@ -64,6 +65,9 @@ class SceneryComponent extends Component
   final List<double> _nextTree = [0, 0];
   bool _stationBuilt = false;
 
+  /// Stage 5: railway crossings that have their signals.
+  int _railsBuilt = 0;
+
   final Map<int, _PropKind> _lastLandmark = {};
   final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
   final Paint _shadow = Paint();
@@ -74,6 +78,7 @@ class SceneryComponent extends Component
     _nextForest = 0;
     _nextLandmark = 12;
     _resetCity();
+    _railsBuilt = 0;
   }
 
   @override
@@ -86,9 +91,11 @@ class SceneryComponent extends Component
     final course = game.perspective.course;
     final end = travelled + course.theme.sceneryDepth;
     if (course.layout != null) {
-      final added = course.stage == RaceStage.volcano
-          ? _fillVolcano(end)
-          : _fillCity(end);
+      final added = switch (course.stage) {
+        RaceStage.volcano => _fillVolcano(end),
+        RaceStage.junction => _fillJunction(end),
+        _ => _fillCity(end),
+      };
       if (added) {
         _props.sort((a, b) => a.distance.compareTo(b.distance));
       }
@@ -432,6 +439,13 @@ enum _PropKind {
   mossRock(Art.mossRock, 190),
   lanternPost(Art.lanternPost, 80),
   hotSpring(Art.hotSpring, 420),
+
+  // Stage 5.
+  tent(Art.tent, 300),
+  bonfire(Art.bonfire, 140),
+  crossingSignal(Art.crossingSignal, 95),
+  crossingBarrier(Art.crossingBarrier, 280),
+  cabin(Art.cabin, 520),
 
   /// Over the way, as wide as the canyon (see [_Prop.width]).
   bridge(Art.bridge, 0),

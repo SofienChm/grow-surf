@@ -385,6 +385,7 @@ abstract final class GameTuning {
   static const List<double> standInStreetKmh = [-2, 1, 4];
   static const List<double> standInCityKmh = [-16, -13, -10];
   static const List<double> standInVolcanoKmh = [-14, -11, -8];
+  static const List<double> standInJunctionKmh = [-15, -12, -9];
 
   /// Names are shown up to this many metres ahead.
   static const double nameDepth = 70;

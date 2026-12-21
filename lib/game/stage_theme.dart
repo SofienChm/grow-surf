@@ -109,6 +109,7 @@ class StageTheme {
     RaceStage.slope || RaceStage.street => _sunny,
     RaceStage.city => _stormy,
     RaceStage.volcano => _volcano,
+    RaceStage.junction => _junction,
   };
 
   static const StageTheme _sunny = StageTheme(
@@ -217,5 +218,45 @@ class StageTheme {
     playerLineFraction: 0.53,
     lateralUnitFraction: 0.33,
     maxPitchShift: 0.18,
+  );
+
+  /// Stage 5: a clear cold day, pale blue fog, the city far below.
+  static const StageTheme _junction = StageTheme(
+    sky: [Color(0xFF3F86DD), Color(0xFF86BEEC), Color(0xFFD6ECFA)],
+    fog: 0xFFB6DBF2,
+    fogStart: 60,
+    fogEnd: 400,
+    fogCoversThings: true,
+    layers: [
+      BackdropLayer(Art.clouds, height: 0.24, rate: 0.2, raise: 0.07),
+      BackdropLayer(
+        Art.cityMountains,
+        height: 0.2,
+        rate: 0.45,
+        sink: 4,
+        inFront: true,
+        onFarEdge: true,
+      ),
+      BackdropLayer(
+        Art.citySkyline,
+        height: 0.1,
+        rate: 0.65,
+        sink: 4,
+        inFront: true,
+        onFarEdge: true,
+        onlyNearCity: true,
+      ),
+    ],
+    snowLight: 0xFFF0F7FC,
+    snowShade: 0xFFCADDEE,
+    snowDip: 0xFFB0CBE4,
+    flakes: 40,
+    drawDepth: GameTuning.cityDrawDepth,
+    sceneryDepth: 360,
+    spawnDepth: 250,
+    horizonFraction: 0.27,
+    playerLineFraction: 0.54,
+    lateralUnitFraction: 0.32,
+    maxPitchShift: 0.2,
   );
 }

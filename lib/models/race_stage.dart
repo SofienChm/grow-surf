@@ -13,7 +13,16 @@ enum RaceStage {
 
   /// A valley between volcanoes, with a lava river and a giant snowball.
   /// Only in races with friends.
-  volcano('STAGE 4', 'Volcano Valley', raceLength: 2000, friendsOnly: true);
+  volcano('STAGE 4', 'Volcano Valley', raceLength: 2000, friendsOnly: true),
+
+  /// From a city street over two drops and a highway, off a huge cliff into
+  /// a valley with a railway crossing. Only in races with friends.
+  junction(
+    'STAGE 5',
+    'Frost Junction',
+    raceLength: 2400,
+    friendsOnly: true,
+  );
 
   const RaceStage(
     this.title,

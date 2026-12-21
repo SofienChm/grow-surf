@@ -126,7 +126,7 @@ extension on SceneryComponent {
         mirrored: switch (kind) {
           _PropKind.station => false, // The sign must stay readable.
           // The arm reaches over the street.
-          _PropKind.lamp => side > 0,
+          _PropKind.lamp || _PropKind.crossingBarrier => side > 0,
           _ => _random.nextBool(),
         },
         variant: _random.nextInt(1 << 10),

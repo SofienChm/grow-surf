@@ -154,6 +154,44 @@ def stage4():
     draw('birch',448,768,birch); draw('wall_basalt',512,768,wall(['#3a3740','#45424b','#4d4a54'],[LAVA,'#2a272e'],W)); draw('wall_vines',512,768,wall(['#6f6258','#7c6e63','#665a51'],['#4f8a3a','#5f9a45','#3f7a2f'],W))
     draw('bridge_lanterns',1024,320,bridge); draw('giant_snowball',768,768,ball); draw('lantern_post',256,768,post); draw('hot_spring',768,512,spring)
 if 'stage4' in only: stage4(); sys.exit()
+# ---------- stage 5 stand-ins: python tool/make_art.py <any folder> stage5
+# Plain shapes with the names from STAGE5_FROST_JUNCTION.md, part B. Never
+# overwrites a file. The rest of stage 5 is stage 3 art.
+def stage5():
+    from PIL import ImageDraw
+    os.makedirs(G+'stage5',exist_ok=True); r=random.Random(5); W='#f6faff'
+    def draw(name,w,h,paint):
+        f=G+'stage5/'+name+'.png'
+        if os.path.exists(f): return
+        im=Image.new('RGBA',(w,h),(0,0,0,0)); paint(ImageDraw.Draw(im),w,h); im.save(f,optimize=True); print(name)
+    def tent(d,w,h):
+        d.polygon([(w*.06,h*.92),(w*.5,h*.22),(w*.94,h*.92)],fill='#2f7fd6'); d.polygon([(w*.5,h*.22),(w*.94,h*.92),(w*.62,h*.92)],fill='#2563b0')
+        d.polygon([(w*.4,h*.92),(w*.5,h*.5),(w*.6,h*.92)],fill='#173c6b'); d.polygon([(w*.3,h*.5),(w*.5,h*.2),(w*.7,h*.5),(w*.5,h*.36)],fill=W)
+        d.ellipse([0,h*.88,w,h],fill=W)
+    def fire(d,w,h):
+        for k in range(7): a=k/7*math.pi; x=w*.5+math.cos(a)*w*.36; d.ellipse([x-w*.08,h*.78,x+w*.08,h*.92],fill='#7a7f88')
+        d.line([(w*.2,h*.86),(w*.8,h*.7)],fill='#6e4a2e',width=int(w*.07)); d.line([(w*.2,h*.7),(w*.8,h*.86)],fill='#5a3a22',width=int(w*.07))
+        d.polygon([(w*.3,h*.78),(w*.42,h*.3),(w*.5,h*.5),(w*.58,h*.18),(w*.7,h*.78)],fill='#ff7a1a'); d.polygon([(w*.4,h*.78),(w*.5,h*.45),(w*.6,h*.78)],fill='#ffd25e')
+    def signal(d,w,h):
+        d.rectangle([w*.46,h*.12,w*.54,h],fill='#e8e8ea'); d.rectangle([w*.42,h*.95,w*.58,h],fill='#555')
+        d.line([(w*.1,h*.06),(w*.9,h*.22)],fill=W,width=int(w*.1)); d.line([(w*.1,h*.22),(w*.9,h*.06)],fill=W,width=int(w*.1))
+        d.line([(w*.1,h*.06),(w*.9,h*.22)],fill='#d23a2e',width=int(w*.04)); d.line([(w*.1,h*.22),(w*.9,h*.06)],fill='#d23a2e',width=int(w*.04))
+        d.rectangle([w*.12,h*.3,w*.88,h*.42],fill='#2a2a2e')
+        for x in (.28,.72): d.ellipse([w*(x-.12),h*.31,w*(x+.12),h*.41],fill='#ff3b2e')
+    def barrier(d,w,h):
+        d.rectangle([w*.02,h*.2,w*.1,h],fill='#555a62'); d.rectangle([w*.0,h*.55,w*.12,h*.8],fill='#3a3d44')
+        n=10
+        for k in range(n): d.rectangle([w*(.1+k*.09),h*.3,w*(.1+(k+1)*.09),h*.5],fill='#d23a2e' if k%2==0 else W)
+    def cabin(d,w,h):
+        d.rectangle([w*.1,h*.45,w*.9,h*.95],fill='#8a5a33')
+        for y in range(int(h*.47),int(h*.95),22): d.line([(w*.1,y),(w*.9,y)],fill='#6e4524',width=4)
+        d.polygon([(w*.02,h*.47),(w*.5,h*.1),(w*.98,h*.47)],fill='#4a3a36'); d.polygon([(w*.06,h*.42),(w*.5,h*.08),(w*.94,h*.42),(w*.5,h*.2)],fill=W)
+        d.rectangle([w*.42,h*.65,w*.58,h*.95],fill='#3a2614')
+        for x in (.2,.66): d.rectangle([w*x,h*.58,w*(x+.14),h*.74],fill='#ffd98a')
+        d.rectangle([w*.05,h*.92,w*.95,h],fill=W)
+    draw('tent',768,640,tent); draw('bonfire',512,512,fire); draw('crossing_signal',384,1024,signal)
+    draw('crossing_barrier',1024,256,barrier); draw('cabin',1024,768,cabin)
+if 'stage5' in only: stage5(); sys.exit()
 def b64(im):
     b=io.BytesIO(); im.save(b,'PNG'); return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
 def pts(p): return ' '.join(f'{x:.1f},{y:.1f}' for x,y in p)

@@ -105,6 +105,7 @@ class SavedProgressionService extends InMemoryProgressionService {
     RaceStage.street => 'street.',
     RaceStage.city => 'city.',
     RaceStage.volcano => 'volcano.', // Never saved: friends only.
+    RaceStage.junction => 'junction.', // Never saved: friends only.
   };
 
   @override

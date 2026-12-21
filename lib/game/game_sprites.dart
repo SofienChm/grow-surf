@@ -79,6 +79,14 @@ abstract final class Art {
   static const String lanternPost = 'stage4/lantern_post.png';
   static const String hotSpring = 'stage4/hot_spring.png';
 
+  // Stage 5. See STAGE5_FROST_JUNCTION.md, part B. It also uses much of the
+  // stage 3 art (see [_junctionOnly]).
+  static const String tent = 'stage5/tent.png';
+  static const String bonfire = 'stage5/bonfire.png';
+  static const String crossingSignal = 'stage5/crossing_signal.png';
+  static const String crossingBarrier = 'stage5/crossing_barrier.png';
+  static const String cabin = 'stage5/cabin.png';
+
   static const String crystal = 'pickups/crystal.png';
   static const String coin = 'pickups/coin.png';
 
@@ -181,6 +189,11 @@ abstract final class Art {
     giantSnowball,
     lanternPost,
     hotSpring,
+    tent,
+    bonfire,
+    crossingSignal,
+    crossingBarrier,
+    cabin,
     crystal,
     coin,
   ];
@@ -191,7 +204,7 @@ abstract final class Art {
   };
 
   /// Art that only stages 1 and 2 use. Everything not listed here, in
-  /// [_cityOnly] or in [_volcanoOnly] is used everywhere. Check `game_test.dart` ("every stage
+  /// [_cityOnly], [_volcanoOnly] or [_junctionOnly] is used everywhere. Check `game_test.dart` ("every stage
   /// finds all its art") after adding art to a stage.
   static const List<String> _hillsOnly = [
     farLayer,
@@ -253,6 +266,31 @@ abstract final class Art {
     hotSpring,
   ];
 
+  /// Art that only stage 5 uses. Much of it is stage 3 art: a picture may be
+  /// in several groups and stays loaded while one of them needs it.
+  static const List<String> _junctionOnly = [
+    cityMountains,
+    citySkyline,
+    facadeGlass,
+    facadeBrick,
+    facadePink,
+    facadeShop,
+    houseBlue,
+    houseTeal,
+    roundTree,
+    snowRock,
+    buriedCar,
+    bus,
+    iceWall,
+    streetLamp,
+    overpass,
+    tent,
+    bonfire,
+    crossingSignal,
+    crossingBarrier,
+    cabin,
+  ];
+
   /// Where the bowl is in every sled picture, as fractions of the canvas.
   /// Wings, nose and engine stick out of it.
   static const Rect bowl = Rect.fromLTRB(0.099, 0.193, 0.901, 0.807);
@@ -285,7 +323,8 @@ enum Pose {
 enum ArtGroup {
   hills(Art._hillsOnly),
   city(Art._cityOnly),
-  volcano(Art._volcanoOnly);
+  volcano(Art._volcanoOnly),
+  junction(Art._junctionOnly);
 
   const ArtGroup(this.paths);
 
@@ -295,6 +334,7 @@ enum ArtGroup {
     RaceStage.slope || RaceStage.street => hills,
     RaceStage.city => city,
     RaceStage.volcano => volcano,
+    RaceStage.junction => junction,
   };
 
   static final Set<String> _all = {for (final group in values) ...group.paths};
@@ -364,7 +404,13 @@ class GameSprites {
   void _release(ArtGroup group) {
     _ready.remove(group);
     _loading.remove(group);
+    // Pictures that another group still needs stay.
+    final kept = {
+      for (final other in _ready) ...other.paths,
+      ...?_wanted?.paths,
+    };
     for (final path in group.paths) {
+      if (kept.contains(path)) continue;
       _sprites.remove(path);
       for (final variant in _variants.remove(path) ?? const <Sprite>[]) {
         variant.image.dispose();
@@ -522,11 +568,13 @@ class GameSprites {
     ArtGroup.hills => RaceStage.slope,
     ArtGroup.city => RaceStage.city,
     ArtGroup.volcano => RaceStage.volcano,
+    ArtGroup.junction => RaceStage.junction,
   };
 
   /// Loads one picture: whole or trimmed to its visible pixels, and with the
   /// other colours it comes in.
   Future<void> _loadOne(String path) async {
+    if (_sprites.containsKey(path)) return; // Shared with a loaded group.
     final image = await _images.load(path);
     if (!Art._trimmed.contains(path)) {
       _sprites[path] = Sprite(image);

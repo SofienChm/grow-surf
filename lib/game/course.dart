@@ -29,6 +29,16 @@ enum Biome {
   craterRim,
   lanternCanyon,
   hotSprings,
+
+  // Stage 5, in this order.
+  junctionStreet,
+  firstDrop,
+  pinePlateau,
+  iceSteps,
+  highway,
+  campsite,
+  bigCliff,
+  railValley,
 }
 
 /// One short slice of the slope, described at its near edge.
@@ -110,6 +120,7 @@ class Course {
   StageLayout? get layout => switch (_stage) {
     RaceStage.city => StageLayout.snowCity,
     RaceStage.volcano => StageLayout.volcanoValley,
+    RaceStage.junction => StageLayout.frostJunction,
     _ => null,
   };
   bool get isStreet => _stage == RaceStage.street;
@@ -433,6 +444,9 @@ class Course {
   /// The lava pools across the way, in metres from the start line.
   List<({double from, double to})> get lava =>
       layout?.lavaDistances ?? const [];
+
+  /// Metres from the start line to each railway across the way.
+  List<double> get rails => layout?.railDistances ?? const [];
 
   /// Whether glowing lava lies across the way at [at].
   bool isLava(double at) => lava.any((pool) => at >= pool.from && at < pool.to);

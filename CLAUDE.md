@@ -54,6 +54,11 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
   friends** (`RaceStage.friendsOnly`; the home menu and saving use
   `RaceStage.solo`). See `STAGE4_VOLCANO_VALLEY.md`: lava river jump, giant
   snowball in a gully, climb to a crater rim, lantern canyon with boost pads.
+  5 "Frost Junction" (2400 m, added 2026-12-22) is also friends only. It
+  follows the general shape of the user's level 8 (`assets/level_08/`): city
+  street, two drops, highway, campsite, big cliff, valley with a railway
+  crossing. Only the shape is used: never place things from `objects.csv`.
+  See `STAGE5_FROST_JUNCTION.md`.
 - The rival starts at 64 km/h and gains 3.5 per win (max 94). Intended balance:
   the first 2 to 4 runs are lost, then upgrades lead to a win. In stage 3 the
   rival is 8 km/h faster plus 3 more per win (max 106). It was 7 until
@@ -117,9 +122,10 @@ coins, each player picks a character (the user will draw them later).
 | `game/game_tuning.dart` | All numbers: camera, track, speed, grip, banks, air |
 | `game/course.dart` | Seeded endless list of 2 m segments: curve, height, width, ice, ramps, biomes |
 | `game/stage_theme.dart` | Looks and camera of each stage: sky, fog, view distance, backdrop layers |
-| `game/stage_layout.dart` | Stages 3 and 4: the seven sections each, the planned ramps, stage 4's lava |
+| `game/stage_layout.dart` | Stages 3 to 5: the seven sections each, the planned ramps, stage 4's lava |
 | `game/snowball_path.dart`, `components/giant_snowball_component.dart` | Stage 4: where the giant snowball is (race clock only), drawing it, hitting the player |
 | `components/volcano_scenery.dart`, `components/boost_pad_component.dart` | Stage 4: what stands beside the way; boost pads |
+| `components/junction_scenery.dart` | Stage 5: what stands beside the way (mostly stage 3 art), railway signals |
 | `game/sled_motion.dart` | Momentum and jump physics, no drawing |
 | `game/steering_input.dart` | The floating stick: one finger, offset from where it touched down |
 | `game/perspective.dart` | Chase camera: projection, lag, yaw, pitch, roll, shake, hiding behind hills |
@@ -129,7 +135,7 @@ coins, each player picks a character (the user will draw them later).
 | `game/components/city_scenery.dart`, `fog_painter.dart` | Stage 3: what stands beside the way; draws foggy pictures and 3D boxes |
 | `models/player_profile.dart` | Saved progress, upgrade costs, all abilities, rival speed |
 | `models/evolution_stage.dart` | Stages: level, scale, sprite |
-| `models/race_stage.dart` | The four stages, race length, unlocking, `friendsOnly`. `Course.stage` / `isStreet` / `layout` decide pieces, banks, colours, scenery and obstacles |
+| `models/race_stage.dart` | The five stages, race length, unlocking, `friendsOnly`. `Course.stage` / `isStreet` / `layout` decide pieces, banks, colours, scenery and obstacles |
 | `models/friends_match.dart` | Race with friends: seed, racers, looks, ranking |
 | `models/friends_room.dart`, `services/friends_service.dart` | Rooms in the database (`rooms/{code}`: host, stage, players, race, live) and the Firebase service |
 | `models/run_stats.dart` | HUD snapshot and `RunReward` |
@@ -139,6 +145,7 @@ coins, each player picks a character (the user will draw them later).
 | `tool/cut_player_sheet.py`, `tool/shrink_art.py` | Cut the Baby poses out of the user's sheet; make small shipped copies of the user's pictures in `needs/` |
 | `tool/cut_friends_art.py` | Makes the friends characters (sheets, menu pictures) and their sleds from `needs/friends/` |
 | `tool/make_art.py` | Draws the stand-in art and processes the pictures in `needs/` (`x stage3`, `x stage4`: stand-ins of those stages) |
+| `tool/cut_stage5.py` | Makes `assets/images/stage5/` from `needs/stage5/` (objects only) |
 | `tool/cut_stage4.py` | Makes `assets/images/stage4/` from the user's Google Flow pictures in `needs/stage4/` (cuts the grey background and the sky) |
 | `tool/make_sounds.py` | Synthesizes the sound effects in `assets/audio/` (original, WAV, about 320 KB in all) |
 
@@ -180,10 +187,11 @@ and run it, or drop a better file with the same name into `assets/audio/`.
   random or the player's position, or phones in one race get different tracks.
   Things that move by themselves (stage 4's snowball) follow only
   `GrowSurfersGame.raceSeconds` and a number drawn from that random.
-- Stage 4 is index 3 in rooms. The rules allow `stage` up to 3: raise the
+- Stage 5 is index 4 in rooms. The rules allow `stage` up to 4: raise the
   limit when adding a stage, and deploy the rules before the release. Art
-  that belongs to one group (like `stump`, stages 1 and 2) cannot be used by
-  another stage: it is freed with its group.
+  in one group only (like `stump`, stages 1 and 2) cannot be used by
+  another stage: it is freed with its group. A picture can be listed in
+  several groups (stage 5 lists stage 3 art); it stays while one needs it.
 - Obstacles stay few: 1 or 2 per row, not a full slope.
 - Draw through `Perspective.project`. Use `projectFlat` for paint on the snow and
   `crestY` / `clipBehindHill` for sprites, or they show through hills.
@@ -317,6 +325,12 @@ a phone): stage 4 "Volcano Valley" for races with friends. The new rules
 (`stage` up to 3) must be deployed before this version is released. Its art
 is stand-in until the user makes the pictures in part B of
 `STAGE4_VOLCANO_VALLEY.md` (then run `python tool/cut_stage4.py`).
+
+Done on 2026-12-22 (tests and rendered frames with stand-in art, not yet on
+a phone): stage 5 "Frost Junction" for races with friends. The new rules
+(`stage` up to 4) must be deployed before this version is released. 5 new
+pictures to make, see part B of `STAGE5_FROST_JUNCTION.md` (then run
+`python tool/cut_stage5.py`).
 
 Next or open:
 

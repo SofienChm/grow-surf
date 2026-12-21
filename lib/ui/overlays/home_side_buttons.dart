@@ -118,6 +118,7 @@ class StageTiles extends StatelessWidget {
     RaceStage.street => Art.car,
     RaceStage.city => Art.houseStation,
     RaceStage.volcano => Art.volcanoSmall, // Not on the home menu.
+    RaceStage.junction => Art.tent, // Not on the home menu.
   };
 
   @override

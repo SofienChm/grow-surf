@@ -32,6 +32,7 @@ import 'package:grow_surfers/services/progression_service.dart';
 import 'package:grow_surfers/services/settings_service.dart';
 import 'package:grow_surfers/ui/overlays/upgrade_card.dart';
 import 'package:grow_surfers/ui/splash_gate.dart';
+import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -492,6 +493,87 @@ void main() {
       }
       expect(FogPainter.overlay(0xFF000000, 0, 0xFFFFFFFF, 0), 0);
       expect(FogPainter.overlay(0xFF000000, 0.3, 0xFFC6D6E8, 1), 0xFFC6D6E8);
+    });
+  });
+
+  group('frost junction', () {
+    Course junction(int seed) => Course(seed, RaceStage.junction);
+    const layout = StageLayout.frostJunction;
+
+    test('has the same eight sections, ramps and railway in every race', () {
+      expect(layout.length, RaceStage.junction.raceLength);
+      for (final seed in [1, 2]) {
+        final course = junction(seed);
+        final order = <Biome>[];
+        for (var at = 0.0; at < 2400; at += 5) {
+          final biome = course.biomeAt(at);
+          if (order.isEmpty || order.last != biome) order.add(biome);
+        }
+        expect(order, const [
+          Biome.junctionStreet,
+          Biome.firstDrop,
+          Biome.pinePlateau,
+          Biome.iceSteps,
+          Biome.highway,
+          Biome.campsite,
+          Biome.bigCliff,
+          Biome.railValley,
+        ]);
+        expect(course.ramps.map((ramp) => ramp.distance), [
+          for (final at in layout.rampDistances) closeTo(at, 2),
+        ]);
+        expect(course.rails, [2190]);
+        // No ramp flies over the railway or lands on it.
+        for (final ramp in course.ramps) {
+          final landing = ramp.distance + ramp.plan!.flight;
+          expect(
+            (course.rails.single - landing).abs(),
+            greaterThan(GameTuning.landingRoom),
+          );
+        }
+      }
+    });
+
+    test('drops in two steps and off the big cliff, smoothly', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final course = junction(seed);
+        for (var at = 0.0; at < 2500; at += 1) {
+          expect(course.curvature(at).abs(), lessThan(GameTuning.maxCurve));
+          final rise = course.height(at + 1) - course.height(at);
+          expect(rise, inInclusiveRange(-0.9, GameTuning.maxSlope));
+          expect(
+            (course.slope(at + 1) - course.slope(at)).abs(),
+            lessThan(0.09),
+          );
+          expect(course.halfWidth(at), inInclusiveRange(2.3, 3.4));
+        }
+        double drop(double from, double to) =>
+            course.height(from) - course.height(to);
+        // The cliff is the biggest fall, then the two steps.
+        expect(drop(1635, 1885), greaterThan(110));
+        expect(drop(400, 560), greaterThan(25));
+        expect(drop(925, 1055), greaterThan(28));
+      }
+    });
+
+    testWidgets('shares the stage 3 pictures without freeing them', (
+      tester,
+    ) async {
+      // Without a game, which would ask for the art of its own stage.
+      final sprites = GameSprites();
+      await tester.runAsync(
+        () => sprites.load(Images(), stage: RaceStage.city),
+      );
+      for (final stage in [RaceStage.junction, RaceStage.city]) {
+        await tester.runAsync(() => sprites.useStage(stage));
+        expect(sprites.isReady(stage), isTrue);
+        sprites[Art.buriedCar];
+        sprites[Art.facadeGlass];
+        expect(sprites.missing, isEmpty, reason: stage.name);
+      }
+      // Back in stage 3, the stage 5 pictures are freed.
+      sprites[Art.tent];
+      expect(sprites.missing, {Art.tent});
     });
   });
 
@@ -1218,7 +1300,7 @@ void main() {
           for (final section in StageLayout.snowCity.sections)
             ...section.obstacles,
         },
-        RaceStage.volcano => fail('friends only'),
+        RaceStage.volcano || RaceStage.junction => fail('friends only'),
       });
     }
   });
