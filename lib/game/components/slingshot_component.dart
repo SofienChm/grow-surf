@@ -36,7 +36,8 @@ class SlingshotComponent extends Component
     final start = game.startLateralOf(racer);
     if (start == null) return;
     final view = game.perspective;
-    final depth = _postDepth - game.player.travelled;
+    final depth =
+        _postDepth + game.startDepthOf(racer) - game.player.travelled;
     if (depth < GameTuning.despawnDepth + 1) return;
 
     final unit = view.depthScale(depth) * view.pixelScale;

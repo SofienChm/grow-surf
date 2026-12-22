@@ -20,6 +20,9 @@ class BotComponent extends RacerComponent {
   double _speedKmh = 0;
   bool _inRace = true;
 
+  /// Seconds the rival still waits in its slingshot after GO.
+  double _waitLeft = 0;
+
   /// Where it returns to after an obstacle, so that the others do not all end
   /// up in the same lane.
   double? _homeLateral;
@@ -80,10 +83,17 @@ class BotComponent extends RacerComponent {
 
   double get depth => travelled - game.player.travelled;
 
+  /// The rival of the stages, in its slingshot [GameTuning.botStartAhead]
+  /// metres ahead. It leaves as late as it takes to ride that far, so that
+  /// from then on it is where it would be after starting beside the player.
   void reset({required double speedKmh}) {
     _prepare(speedKmh, GameTuning.botStartLateral);
     matchRacer = null;
     _homeLateral = null;
+    travelled = GameTuning.botStartAhead;
+    _waitLeft = speedKmh <= 0
+        ? 0
+        : GameTuning.botStartAhead / (speedKmh * GameTuning.worldSpeedPerKmh);
   }
 
   /// Takes part in a race with friends, starting at [lateral].
@@ -108,6 +118,7 @@ class BotComponent extends RacerComponent {
     _inRace = true;
     _speedKmh = speedKmh;
     _remoteKmh = 0;
+    _waitLeft = 0;
     travelled = 0;
     this.lateral = lateral;
     _targetLateral = lateral;
@@ -124,6 +135,12 @@ class BotComponent extends RacerComponent {
   void advance(double dt) {
     if (isRemote) {
       _follow(dt);
+      return;
+    }
+    if (_waitLeft > 0) {
+      _waitLeft -= dt;
+      if (_waitLeft <= 0) kickSquash(2.5); // Leaves the slingshot.
+      animate(dt, sideways: 0);
       return;
     }
     final metresPerSecond = speedKmh * GameTuning.worldSpeedPerKmh;

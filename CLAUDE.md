@@ -48,7 +48,12 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
 - **Stages** (`RaceStage`): 1 is the winding slope (default), 2 is a mostly
   straight snowy street with cars, trucks and houses in the way, 3 "Snow City"
   is a designed way down from the mountains into a city. It opens after one win
-  in stage 2 (`RaceStage.unlockedBy`, read from the saved wins). Each stage
+  in stage 2 (`RaceStage.unlockedBy`, read from the saved wins). Since
+  2026-12-22 stage 2 also opens only after a win in stage 1 (a stage already
+  won stays open). After a win the reward screen offers "Next stage"
+  (`GrowSurfersGame.stageWon`, `goToNextStage`), which opens the home menu of
+  the next stage; stage 3 is the last. The app opens on the first open stage
+  not yet won (`ProgressionService.stageToPlay`). Each stage
   has its own saved coins, upgrades, age and rival (`selectStage`). The choice is kept until the app closes, not saved.
   4 "Volcano Valley" (2000 m, added 2026-12-21) is **only for races with
   friends** (`RaceStage.friendsOnly`; the home menu and saving use
@@ -59,6 +64,16 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
   street, two drops, highway, campsite, big cliff, valley with a railway
   crossing. Only the shape is used: never place things from `objects.csv`.
   See `STAGE5_FROST_JUNCTION.md`.
+- The rival waits in its own slingshot `botStartAhead` metres ahead and to
+  the right (`botStartLateral`), like a starting grid (asked by the user on
+  2026-12-22: beside the player looked bad). It leaves as much later as it
+  takes to ride that far, so the race stays exactly as fair as before.
+- Game speed: `worldSpeedPerKmh` 0.34 since 2026-12-22 (was 0.45; the user
+  could not control the sled). The km/h shown are unchanged. Stage 4's
+  snowball start was moved from 19 to 25 s to match.
+- Fewer obstacles since 2026-12-22 (asked by the user, solo and friends):
+  `emptyRowShare` of the rows have only pickups, and a second obstacle
+  comes with `secondObstacleChance`.
 - The rival starts at 64 km/h and gains 3.5 per win (max 94). Intended balance:
   the first 2 to 4 runs are lost, then upgrades lead to a win. In stage 3 the
   rival is 8 km/h faster plus 3 more per win (max 106). It was 7 until

@@ -6,7 +6,7 @@ enum RaceStage {
   slope('STAGE 1', 'Snowy slope', raceLength: 1200),
 
   /// A mostly straight street with cars, trucks and houses.
-  street('STAGE 2', 'Snowy street', raceLength: 1200),
+  street('STAGE 2', 'Snowy street', raceLength: 1200, unlockedBy: slope),
 
   /// A long way down from the mountains into the city, with huge jumps.
   city('STAGE 3', 'Snow City', raceLength: 2300, unlockedBy: street),
@@ -39,6 +39,7 @@ enum RaceStage {
   final double raceLength;
 
   /// Closed until one race is won in this stage. Null if always open.
+  /// A win there leads straight on to this stage.
   final RaceStage? unlockedBy;
 
   /// Not on the home menu: no coins, no upgrades, nothing saved.
@@ -49,4 +50,12 @@ enum RaceStage {
     for (final stage in values)
       if (!stage.friendsOnly) stage,
   ];
+
+  /// The stage that a win here opens, or null for the last one.
+  RaceStage? get next {
+    for (final stage in solo) {
+      if (stage.unlockedBy == this) return stage;
+    }
+    return null;
+  }
 }

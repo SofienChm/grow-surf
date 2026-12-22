@@ -210,6 +210,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     _moveTrail();
     final trail = GameTuning.lanes[_trailLane];
     _spawnTrail(at, trail);
+    if (_isEmptyRow) return;
     ObstacleKind any() =>
         section.obstacles[_random.nextInt(section.obstacles.length)];
     final kind = any();
@@ -219,7 +220,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
       return;
     }
     _spawnObstacle(kind, at + 2, _streetLaneFor(kind, trail));
-    if (_random.nextDouble() < 0.5) {
+    if (_random.nextDouble() < GameTuning.secondObstacleChance) {
       final other = any();
       _spawnObstacle(other, at + 10, _streetLaneFor(other, trail));
     }
@@ -259,10 +260,14 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     final trail = lanes[_trailLane];
     final beside = lanes[_trailLane + (_random.nextBool() ? 1 : -1)];
     final roll = _random.nextDouble();
-    if (roll < 0.4) {
+    if (_isEmptyRow) {
+      _spawnTrail(at, trail);
+    } else if (roll < 0.4) {
       _spawnTrail(at, trail);
       _spawnObstacle(_anySolid(), at, beside);
-      _spawnObstacle(_anyObstacle(), at + 6, _laneAwayFromTrail());
+      if (_random.nextDouble() < GameTuning.secondObstacleChance) {
+        _spawnObstacle(_anyObstacle(), at + 6, _laneAwayFromTrail());
+      }
     } else if (roll < 0.7) {
       // Something in the way after the pickups: steer around or jump.
       _spawnTrail(at, trail);
@@ -272,6 +277,10 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
       _spawnObstacle(_anyObstacle(), at + 3, _laneAwayFromTrail());
     }
   }
+
+  /// A row with only pickups. Draws from the track's random, like every
+  /// choice here, so that all phones in a room get the same track.
+  bool get _isEmptyRow => _random.nextDouble() < GameTuning.emptyRowShare;
 
   void _moveTrail() => _trailLane = (_trailLane + _random.nextInt(5) - 2).clamp(
     1,
@@ -284,6 +293,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     _moveTrail();
     final trail = GameTuning.lanes[_trailLane];
     _spawnTrail(at, trail);
+    if (_isEmptyRow) return;
     final vehicle = _random.nextDouble() < 0.6
         ? ObstacleKind.car
         : ObstacleKind.truck;
@@ -306,7 +316,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
       _nextRow += 6;
     } else {
       _spawnObstacle(vehicle, at + 2, _streetLaneFor(vehicle, trail));
-      if (_random.nextBool()) {
+      if (_random.nextDouble() < GameTuning.secondObstacleChance) {
         const small = ObstacleKind.smallOnStreet;
         final kind = small[_random.nextInt(small.length)];
         _spawnObstacle(kind, at + 10, _streetLaneFor(kind, trail));

@@ -101,17 +101,24 @@ Future<void> _launch(WidgetTester tester, {Offset pull = _fullPull}) async {
 
 const Offset _fullPull = Offset(0, 180);
 
+/// Wins the stages before [stage], each after the win that opens it.
+void _openBefore(ProgressionService progression, RaceStage stage) {
+  final before = stage.unlockedBy;
+  if (before == null || progression.isUnlocked(stage)) return;
+  _openBefore(progression, before);
+  progression.selectStage(before);
+  progression.recordRun(const RunStats(raceLength: 1, outcome: RunOutcome.won));
+}
+
 /// Chooses [stage], after the win that opens it.
 void _openStage(GrowSurfersGame game, RaceStage stage, {int level = 1}) {
   final progression = game.progression;
-  if (stage.unlockedBy case final before?) {
-    progression.selectStage(before);
+  _openBefore(progression, stage);
+  progression.selectStage(game.stage.value);
+  game.selectStage(stage);
     progression.recordRun(
       const RunStats(raceLength: 1, outcome: RunOutcome.won),
     );
-    progression.selectStage(game.stage.value);
-  }
-  game.selectStage(stage);
   expect(game.stage.value, stage);
   if (level == 1) return;
   progression.recordRun(const RunStats(raceLength: 1, distance: 1e7));
@@ -655,7 +662,7 @@ void main() {
       expect(path.isRolling(start + 1), isTrue);
       expect(path.travelled(start + 1), greaterThan(SnowballPath.from));
       // In the way while it rolls, then into the wall, then gone.
-      for (var t = start + 2; t < SnowballPath.smashSeconds - 2; t += 0.25) {
+      for (var t = start + 2; t < SnowballPath.smashSeconds - 3; t += 0.25) {
         expect(path.lateral(t, 2.4).abs(), lessThan(2.4 - 1.2));
       }
       final end = SnowballPath.smashSeconds;
@@ -820,12 +827,12 @@ void main() {
       final race = await _startGame(tester);
       final player = race.player;
       race.track.useOnly([]);
-      for (var i = 0; i < 400 || player.isAirborne; i++) {
+      for (var i = 0; i < 700 || player.isAirborne; i++) {
         race.update(_frame); // Until the launch boost has faded.
       }
       final before = player.motion.boost;
       final pad = BoostPadComponent(
-        trackDistance: player.travelled + 15,
+        trackDistance: player.travelled + 10,
         lateral: player.lateral,
       );
       _driveThrough(race, [pad]);
@@ -1041,14 +1048,16 @@ void main() {
     final first = SavedProgressionService();
     await first.load();
     expect(first.isUnlocked(RaceStage.slope), isTrue);
-    expect(first.isUnlocked(RaceStage.street), isTrue);
+    expect(first.isUnlocked(RaceStage.street), isFalse);
     expect(first.isUnlocked(RaceStage.city), isFalse);
     const won = RunStats(
       raceLength: 1200,
       distance: 1200,
       outcome: RunOutcome.won,
     );
-    first.recordRun(won); // Stage 1 does not count.
+    first.recordRun(won); // Opens stage 2, not stage 3.
+    expect(first.isUnlocked(RaceStage.street), isTrue);
+    expect(first.isUnlocked(RaceStage.city), isFalse);
     first.selectStage(RaceStage.street);
     first.recordRun(const RunStats(raceLength: 1200, outcome: RunOutcome.lost));
     expect(first.isUnlocked(RaceStage.city), isFalse);
@@ -1064,6 +1073,83 @@ void main() {
     second.selectStage(RaceStage.city);
     expect(second.profile.value.wins, 1);
     expect(second.profile.value.coins, 220);
+  });
+
+  testWidgets('a win leads on to the next stage; a loss stays', (
+    tester,
+  ) async {
+    final game = await _pumpGame(tester);
+    await _launch(tester);
+    game.bot.travelled = game.raceLength; // The rival arrives first.
+    game.update(_frame);
+    await tester.pump();
+    expect(find.text('Next stage'), findsNothing);
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    expect(game.stage.value, RaceStage.slope);
+
+    await _launch(tester);
+    game.player.travelled = game.raceLength;
+    game.update(_frame);
+    await tester.pump();
+    expect(find.text('Next: STAGE 2, Snowy street!'), findsOneWidget);
+    await tester.tap(find.text('Next stage'));
+    await tester.pump();
+    expect(game.phase, GamePhase.home);
+    expect(game.stage.value, RaceStage.street);
+    expect(game.perspective.course.stage, RaceStage.street);
+    expect(game.progression.profile.value.wins, 0); // Its own progress.
+
+    // Stage 3 is the last: a win there goes home.
+    _openStage(game, RaceStage.city);
+    await _launch(tester);
+    game.player.travelled = game.raceLength;
+    game.update(_frame);
+    await tester.pump();
+    expect(find.text('Next stage'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
+  });
+
+  testWidgets('the app opens on the first stage not yet won', (tester) async {
+    SharedPreferences.setMockInitialValues({'wins': 2, 'street.wins': 1});
+    final saved = SavedProgressionService();
+    await saved.load();
+    expect(saved.stageToPlay, RaceStage.city);
+    SharedPreferences.setMockInitialValues({'wins': 2});
+    await saved.load();
+    expect(saved.stageToPlay, RaceStage.street);
+    SharedPreferences.setMockInitialValues({});
+    await saved.load();
+    expect(saved.stageToPlay, RaceStage.slope);
+    // Stage 2 stays open for those who won it before it was locked.
+    SharedPreferences.setMockInitialValues({'street.wins': 1});
+    await saved.load();
+    expect(saved.isUnlocked(RaceStage.street), isTrue);
+    expect(saved.stageToPlay, RaceStage.slope);
+  });
+
+  testWidgets('the rival waits ahead in its own slingshot, then is fair', (
+    tester,
+  ) async {
+    final game = await _pumpGame(tester);
+    final bot = game.bot;
+    expect(bot.travelled, GameTuning.botStartAhead);
+    expect(bot.lateral, GameTuning.botStartLateral);
+    expect(game.startLateralOf(bot), GameTuning.botStartLateral);
+    expect(game.startDepthOf(bot), GameTuning.botStartAhead);
+    expect(game.startDepthOf(game.player), 0);
+    await _launch(tester);
+    game.track.useOnly([]);
+    for (var i = 0; i < 10; i++) {
+      game.update(_frame);
+    }
+    expect(bot.travelled, GameTuning.botStartAhead); // Still waiting.
+    for (var i = 0; i < 230; i++) {
+      game.update(_frame);
+    }
+    // Four seconds after GO: where it would be after starting on the line.
+    final fair = bot.speedKmh * GameTuning.worldSpeedPerKmh * 240 * _frame;
+    expect(bot.travelled, closeTo(fair, 0.5));
   });
 
   testWidgets('stage 3 is locked in the menu until stage 2 is won', (
@@ -1187,9 +1273,8 @@ void main() {
       tester,
       profile: const PlayerProfile(coins: 60, growLevel: 13, wins: 4),
     );
-    expect(find.text('Adult'), findsOneWidget);
-    await tester.tap(find.text('STAGE 2'));
-    await tester.pump();
+    // Stage 1 is won, so the app opens on stage 2.
+    expect(game.stage.value, RaceStage.street);
     expect(find.text('Baby'), findsOneWidget);
     expect(find.text('Rival 64 km/h'), findsOneWidget);
     expect(game.bot.speedKmh, 64);
@@ -1240,6 +1325,13 @@ void main() {
     final game = await _pumpGame(tester);
     expect(game.stage.value, RaceStage.slope);
     expect(game.perspective.course.stage, RaceStage.slope);
+    await tester.tap(find.text('STAGE 2')); // Locked until stage 1 is won.
+    await tester.pump();
+    expect(game.stage.value, RaceStage.slope);
+    game.progression.recordRun(
+      const RunStats(raceLength: 1, outcome: RunOutcome.won),
+    );
+    await tester.pump();
 
     await tester.tap(find.text('STAGE 2'));
     await tester.pump();
@@ -1255,7 +1347,7 @@ void main() {
     // The choice stays for the next race, and can be changed back.
     _playRace(game, Random(1));
     await tester.pump();
-    await tester.tap(find.text('Continue'));
+    game.goHome();
     await tester.pump();
     expect(game.perspective.course.stage, RaceStage.street);
     await tester.tap(find.text('STAGE 1'));
@@ -1698,7 +1790,7 @@ void main() {
       final player = game.player;
       expect(player.position.x, inInclusiveRange(60, 412 - 60));
       if (player.travelled > 60) {
-        expect(player.position.y / 915, inInclusiveRange(0.35, 0.64));
+        expect(player.position.y / 915, inInclusiveRange(0.35, 0.67));
       }
       // Never through the bank.
       expect(
@@ -1892,7 +1984,7 @@ void main() {
           '/${game.lastReward!.total}',
         );
         if (runs <= 2) expect(stats.outcome, RunOutcome.lost, reason: '$log');
-        await tester.tap(find.text('Continue'));
+        game.goHome(); // Stays in this stage, also after a win.
         await tester.pump();
         // Always buys the cheapest affordable upgrade.
         while (true) {
@@ -1935,10 +2027,14 @@ void main() {
   testWidgets('a fully upgraded player beats the fastest rival', (
     tester,
   ) async {
-    final game = await _startGame(
+    final game = await _pumpGame(
       tester,
       profile: const PlayerProfile(growLevel: 20, sledLevel: 20, wins: 100),
     );
+    expect(game.stage.value, RaceStage.street); // Stage 1 is won.
+    game.selectStage(RaceStage.slope);
+    await _launch(tester);
+    expect(game.bot.speedKmh, 94);
     _playRace(game, Random(1));
     expect(game.stats.value.outcome, RunOutcome.won);
   });

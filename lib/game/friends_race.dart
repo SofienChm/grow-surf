@@ -59,10 +59,18 @@ class _FriendsRace {
   /// Where the slingshot of [racer] stands, or null if it has none.
   double? startLateralOf(RacerComponent racer) {
     final match = this.match.value;
-    if (match == null) return racer == game.player ? 0 : null;
+    if (match == null) {
+      if (racer == game.player) return 0;
+      return racer == game.bot ? GameTuning.botStartLateral : null;
+    }
     final place = match.racers.indexWhere((one) => one == racer.matchRacer);
     return place < 0 ? null : _startLateral(match, place);
   }
+
+  /// Metres ahead of the start line of the slingshot of [racer]: only the
+  /// rival of the stages stands ahead.
+  double startDepthOf(RacerComponent racer) =>
+      match.value == null && racer == game.bot ? GameTuning.botStartAhead : 0;
 
   static double _startLateral(FriendsMatch match, int place) =>
       (place - (match.racers.length - 1) / 2) * GameTuning.startSpacing;

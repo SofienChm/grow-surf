@@ -15,11 +15,17 @@ class GameOverOverlay extends StatelessWidget {
     final stats = game.stats.value;
     final reward = game.lastReward!;
     final won = stats.outcome == RunOutcome.won;
+    final next = game.stageWon;
     return OverlayPanel(
       title: won ? 'You win!' : 'Rival wins!',
       children: [
         if (!won)
           const Text('Upgrade and try again!', textAlign: TextAlign.center),
+        if (next != null)
+          Text(
+            'Next: ${next.title}, ${next.place}!',
+            textAlign: TextAlign.center,
+          ),
         _Row('Distance ${stats.distance.floor()} m', '+${reward.fromDistance}'),
         _Row(
           '${stats.coins} coins, ${stats.crystals} crystals',
@@ -31,7 +37,13 @@ class GameOverOverlay extends StatelessWidget {
         const Divider(color: Colors.white54),
         Center(child: CoinLabel(reward.total, size: 36)),
         // TODO(ads): offer AdRewardPlacement.doubleCoins here.
-        FilledButton(onPressed: game.goHome, child: const Text('Continue')),
+        if (next != null)
+          FilledButton(
+            onPressed: game.goToNextStage,
+            child: const Text('Next stage'),
+          )
+        else
+          FilledButton(onPressed: game.goHome, child: const Text('Continue')),
       ],
     );
   }

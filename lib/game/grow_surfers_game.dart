@@ -170,6 +170,10 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
   double? startLateralOf(RacerComponent racer) =>
       _withFriends.startLateralOf(racer);
 
+  /// Metres ahead of the start line where the slingshot of [racer] stands.
+  double startDepthOf(RacerComponent racer) =>
+      _withFriends.startDepthOf(racer);
+
   /// What the last finished run paid.
   RunReward? get lastReward => _lastReward;
   RunReward? _lastReward;
@@ -208,8 +212,14 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     // World coordinates equal screen pixels; Perspective does the projection.
     // Flame's own camera only rolls and shakes the finished picture.
     camera.viewfinder.anchor = Anchor.center;
+    await progression.load();
+    // Opens where the player has not yet beaten the rival.
+    final start = progression.stageToPlay;
+    if (start != _stage.value) {
+      _stage.value = start;
+      progression.selectStage(start);
+    }
     await Future.wait([
-      progression.load(),
       settings.load(),
       sprites.load(images, stage: _stage.value),
     ]);
@@ -318,6 +328,23 @@ class GrowSurfersGame extends FlameGame with DragCallbacks {
     _resetTrack();
     _phase = GamePhase.home;
     _showOnly(GameOverlays.startMenu);
+  }
+
+  /// The stage that the last race opened by a win, or null. The reward
+  /// screen then leads there instead of back to the same stage.
+  RaceStage? get stageWon {
+    if (_withFriends.isOn || _stats.value.outcome != RunOutcome.won) {
+      return null;
+    }
+    final next = _stage.value.next;
+    return next != null && progression.isUnlocked(next) ? next : null;
+  }
+
+  /// After a win: the home menu of the next stage.
+  void goToNextStage() {
+    final next = stageWon;
+    goHome();
+    if (next != null) selectStage(next);
   }
 
   // ----------------------------------------------------- Race with friends

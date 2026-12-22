@@ -5,9 +5,10 @@
 /// ([designPerLateral] of them make one lateral unit).
 abstract final class GameTuning {
   // ---------------------------------------------------------------- Race
-  /// Metres travelled per second for each displayed km/h. Real life is 1/3.6;
-  /// this is exaggerated so that the race feels fast.
-  static const double worldSpeedPerKmh = 0.45;
+  /// Metres travelled per second for each displayed km/h. Real life is 1/3.6
+  /// (0.28); a little more so that the race still feels fast. It was 0.45
+  /// until 2026-12-22, when the user found it too fast to control.
+  static const double worldSpeedPerKmh = 0.34;
 
   /// Long frames are simulated in steps of at most this many seconds.
   static const double maxStep = 1 / 60;
@@ -126,6 +127,12 @@ abstract final class GameTuning {
   ];
   static const double firstRowDistance = 35;
   static const double rowSpacing = 20;
+
+  /// Share of the rows with only pickups and no obstacle, and the chance of
+  /// a second obstacle in a row of the street or a designed stage. Fewer
+  /// obstacles since 2026-12-22, asked by the user.
+  static const double emptyRowShare = 0.3;
+  static const double secondObstacleChance = 0.25;
   static const double rampToObstacleGap = 6;
 
   // ------------------------------------------------------ Street (stage 2)
@@ -179,7 +186,7 @@ abstract final class GameTuning {
   /// on the wall at [snowballSmashAt] metres, near the end of the gully.
   static const double snowballFrom = 780;
   static const double snowballSmashAt = 1066;
-  static const double snowballStartSeconds = 19;
+  static const double snowballStartSeconds = 25;
   static const double snowballKmh = 30;
 
   /// Drawn width in design units, and half the width that can be touched
@@ -350,7 +357,12 @@ abstract final class GameTuning {
   static const double launchAimHeading = 0.25;
 
   // --------------------------------------------------------------- Rival
-  static const double botStartLateral = 0.4;
+  /// The rival waits in its own slingshot this far ahead and to the side,
+  /// like a starting grid, not right beside the player. It leaves a moment
+  /// after the player, so that it is where it would be after starting
+  /// level with the player: the head start is only for the look.
+  static const double botStartLateral = 0.75;
+  static const double botStartAhead = 5.5;
   static const double botScale = 1;
   static const double botLateralSpeed = 1.6;
   static const double botLookAhead = 20;

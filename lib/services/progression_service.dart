@@ -16,8 +16,13 @@ abstract interface class ProgressionService {
   /// Must complete before the first race.
   Future<void> load();
 
-  /// Whether the race before [stage] has been won.
+  /// Whether the race before [stage] has been won. A stage once won stays
+  /// open (stage 2 was open from the start before 2026-12-22).
   bool isUnlocked(RaceStage stage);
+
+  /// The stage to show when the app opens: the first open one that is not
+  /// yet won, or the last open one.
+  RaceStage get stageToPlay;
 
   /// Switches [profile] to the progress of [stage].
   void selectStage(RaceStage stage);
@@ -51,7 +56,18 @@ class InMemoryProgressionService implements ProgressionService {
 
   @override
   bool isUnlocked(RaceStage stage) =>
-      stage.unlockedBy == null || (_profiles[stage.unlockedBy]?.wins ?? 0) > 0;
+      stage.unlockedBy == null ||
+      (_profiles[stage.unlockedBy]?.wins ?? 0) > 0 ||
+      (_profiles[stage]?.wins ?? 0) > 0;
+
+  @override
+  RaceStage get stageToPlay {
+    final open = RaceStage.solo.where(isUnlocked).toList();
+    return open.firstWhere(
+      (stage) => (_profiles[stage]?.wins ?? 0) == 0,
+      orElse: () => open.last,
+    );
+  }
 
   @override
   void selectStage(RaceStage stage) {
