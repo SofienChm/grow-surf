@@ -86,6 +86,14 @@ abstract final class Art {
   static const String crossingSignal = 'stage5/crossing_signal.png';
   static const String crossingBarrier = 'stage5/crossing_barrier.png';
   static const String cabin = 'stage5/cabin.png';
+  static const String apartmentSalmon = 'stage5/facade_apartment_salmon.png';
+  static const String apartmentGreen = 'stage5/facade_apartment_green.png';
+  static const String apartmentGrey = 'stage5/facade_apartment_grey.png';
+  static const String trafficLight = 'stage5/traffic_light.png';
+  static const String van = 'stage5/van.png';
+  static const String sedan = 'stage5/sedan.png';
+  static const String suv = 'stage5/suv.png';
+  static const String cityBus = 'stage5/city_bus.png';
 
   static const String crystal = 'pickups/crystal.png';
   static const String coin = 'pickups/coin.png';
@@ -194,6 +202,11 @@ abstract final class Art {
     crossingSignal,
     crossingBarrier,
     cabin,
+    trafficLight,
+    van,
+    sedan,
+    suv,
+    cityBus,
     crystal,
     coin,
   ];
@@ -289,6 +302,14 @@ abstract final class Art {
     crossingSignal,
     crossingBarrier,
     cabin,
+    apartmentSalmon,
+    apartmentGreen,
+    apartmentGrey,
+    trafficLight,
+    van,
+    sedan,
+    suv,
+    cityBus,
   ];
 
   /// Where the bowl is in every sled picture, as fractions of the canvas.

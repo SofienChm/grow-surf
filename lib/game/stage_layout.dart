@@ -315,7 +315,8 @@ class StageLayout {
 
   /// Stage 5, races with friends only: the shape of our level 8 (see
   /// STAGE5_FROST_JUNCTION.md). A city street, a first drop, a plateau of
-  /// pines, a second drop between ice, a wide highway, a campsite on the
+  /// pines, a second drop between ice, a street of apartment blocks, a wide
+  /// highway, a campsite on the
   /// cliff top, the big cliff, and the valley with a railway crossing.
   static const StageLayout frostJunction = StageLayout([
     StageSection(
@@ -366,8 +367,23 @@ class StageLayout {
       isWalled: true,
     ),
     StageSection(
+      biome: Biome.apartmentStreet,
+      length: 260,
+      halfWidth: 2.8,
+      grade: -0.02,
+      pieces: [CoursePiece.straight, CoursePiece.bumps],
+      obstacles: [
+        ObstacleKind.van,
+        ObstacleKind.sedan,
+        ObstacleKind.suv,
+        ObstacleKind.hydrant,
+      ],
+      rowSpacing: 24,
+      ramps: [RampPlan(130, flight: 52, drop: 7)],
+    ),
+    StageSection(
       biome: Biome.highway,
-      length: 450,
+      length: 190,
       halfWidth: 3.4,
       grade: -0.02,
       pieces: [CoursePiece.straight, CoursePiece.bumps],
@@ -378,10 +394,7 @@ class StageLayout {
         ObstacleKind.snowdrift,
       ],
       rowSpacing: 26,
-      ramps: [
-        RampPlan(140, flight: 52, drop: 7),
-        RampPlan(300, flight: 52, drop: 7, isPink: true),
-      ],
+      ramps: [RampPlan(70, flight: 52, drop: 7, isPink: true)],
     ),
     StageSection(
       biome: Biome.campsite,

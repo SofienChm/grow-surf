@@ -500,7 +500,7 @@ void main() {
     Course junction(int seed) => Course(seed, RaceStage.junction);
     const layout = StageLayout.frostJunction;
 
-    test('has the same eight sections, ramps and railway in every race', () {
+    test('has the same nine sections, ramps and railway in every race', () {
       expect(layout.length, RaceStage.junction.raceLength);
       for (final seed in [1, 2]) {
         final course = junction(seed);
@@ -514,6 +514,7 @@ void main() {
           Biome.firstDrop,
           Biome.pinePlateau,
           Biome.iceSteps,
+          Biome.apartmentStreet,
           Biome.highway,
           Biome.campsite,
           Biome.bigCliff,

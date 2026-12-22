@@ -35,6 +35,7 @@ enum Biome {
   firstDrop,
   pinePlateau,
   iceSteps,
+  apartmentStreet,
   highway,
   campsite,
   bigCliff,

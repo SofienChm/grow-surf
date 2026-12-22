@@ -191,6 +191,30 @@ def stage5():
         d.rectangle([w*.05,h*.92,w*.95,h],fill=W)
     draw('tent',768,640,tent); draw('bonfire',512,512,fire); draw('crossing_signal',384,1024,signal)
     draw('crossing_barrier',1024,256,barrier); draw('cabin',1024,768,cabin)
+    def flat(base,trim):
+        def f(d,w,h):
+            d.rectangle([0,0,w,h],fill=base); d.rectangle([0,0,w,h*.03],fill=W)
+            for row in range(6):
+                y=h*(.08+row*.15)
+                for col in range(3):
+                    x=w*(.1+col*.3); d.rectangle([x,y,x+w*.2,y+h*.09],fill='#3a3f4a'); d.rectangle([x-6,y+h*.09,x+w*.2+6,y+h*.1],fill=trim)
+                d.rectangle([w*.05,y+h*.105,w*.95,y+h*.115],fill=trim)
+        return f
+    def vehicle(body,length,high):
+        def f(d,w,h):
+            d.polygon([(w*.05,h*(1-high)),(w*.05+w*length,h*(1-high)),(w*.95,h*(1-high)+h*.08),(w*.95,h*.82),(w*.05,h*.82)],fill=body)
+            d.rectangle([w*.12,h*(1-high)+h*.08,w*.12+w*length*.8,h*(1-high)+h*.22],fill='#2e3440')
+            d.rectangle([w*.05,h*(1-high)-h*.04,w*.05+w*length,h*(1-high)+h*.02],fill=W)
+            for x in (.22,.78): d.ellipse([w*x-w*.08,h*.74,w*x+w*.08,h*.94],fill='#222')
+        return f
+    def light(d,w,h):
+        d.rectangle([w*.45,h*.3,w*.55,h],fill='#6b7078'); d.rectangle([w*.3,h*.04,w*.7,h*.34],fill='#2a2d33')
+        for k,c in enumerate(['#e5402e','#f2b92e','#3cbf5a']): d.ellipse([w*.38,h*(.06+k*.09),w*.62,h*(.13+k*.09)],fill=c)
+        d.rectangle([w*.28,h*.02,w*.72,h*.05],fill=W)
+    draw('facade_apartment_salmon',512,768,flat('#d9826b','#b9604c')); draw('facade_apartment_green',512,768,flat('#7fae7c','#5d8a5a'))
+    draw('facade_apartment_grey',512,768,flat('#a7abb3','#82868e')); draw('traffic_light',256,768,light)
+    draw('van',768,512,vehicle('#5a7fc8',.9,.62)); draw('sedan',768,512,vehicle('#8a7aa8',.7,.45))
+    draw('suv',768,512,vehicle('#3f8f6a',.8,.55)); draw('city_bus',1024,512,vehicle('#6fae94',.9,.7))
 if 'stage5' in only: stage5(); sys.exit()
 def b64(im):
     b=io.BytesIO(); im.save(b,'PNG'); return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()

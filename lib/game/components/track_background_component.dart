@@ -142,6 +142,7 @@ class TrackBackgroundComponent extends Component
     Biome.cliff,
     Biome.downtown,
     Biome.junctionStreet,
+    Biome.apartmentStreet,
     Biome.highway,
     Biome.bigCliff,
     Biome.railValley,

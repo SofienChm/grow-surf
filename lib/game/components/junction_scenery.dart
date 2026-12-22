@@ -52,6 +52,14 @@ extension on SceneryComponent {
       case Biome.iceSteps:
         _addBox(_BoxKind.ice, side, at, _iceSetback + _between(0, 0.5));
         return _BoxKind.ice.length;
+      case Biome.apartmentStreet:
+        final kind = roll < 0.4
+            ? _BoxKind.salmon
+            : roll < 0.7
+            ? _BoxKind.green
+            : _BoxKind.grey;
+        _addBox(kind, side, at, _wallSetback + _between(0, 0.2));
+        return kind.length + (_random.nextDouble() < 0.25 ? 4 : 0.5);
       case Biome.highway:
         // A road bridge over the highway now and then, with a truck on it.
         if (side > 0 && roll < 0.5) {
@@ -85,6 +93,15 @@ extension on SceneryComponent {
 
   /// Taller houses behind the street make the start look like a city.
   double _addJunctionBack(int side, double at) {
+    if (_biome(at) == Biome.apartmentStreet) {
+      _addBox(
+        _random.nextDouble() < 0.5 ? _BoxKind.salmon : _BoxKind.grey,
+        side,
+        at,
+        _backRow + _between(0, 1),
+      );
+      return 20;
+    }
     if (_biome(at) == Biome.junctionStreet) {
       _addBox(
         _random.nextDouble() < 0.7 ? _BoxKind.glass : _BoxKind.pink,
@@ -133,6 +150,27 @@ extension on SceneryComponent {
           0.12,
         );
         return _between(9, 16);
+      case Biome.apartmentStreet:
+        // Parked cars, buses at the stops, lights at the corners.
+        _addFlat(
+          roll < 0.2
+              ? _PropKind.van
+              : roll < 0.38
+              ? _PropKind.sedan
+              : roll < 0.52
+              ? _PropKind.suv
+              : roll < 0.62
+              ? _PropKind.cityBus
+              : roll < 0.76
+              ? _PropKind.lamp
+              : roll < 0.88
+              ? _PropKind.hydrant
+              : _PropKind.trafficLight,
+          side,
+          at,
+          0.12,
+        );
+        return _between(8, 14);
       case Biome.highway:
         _addFlat(
           roll < 0.45

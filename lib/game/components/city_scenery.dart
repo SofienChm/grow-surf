@@ -14,7 +14,12 @@ enum _BoxKind {
 
   // Stage 4: the walls of the gully and of the lantern canyon.
   basaltWall(Art.wallBasalt, length: 10, width: 3, low: 12, high: 16),
-  vineWall(Art.wallVines, length: 10, width: 3, low: 13, high: 15);
+  vineWall(Art.wallVines, length: 10, width: 3, low: 13, high: 15),
+
+  // Stage 5: apartment blocks.
+  salmon(Art.apartmentSalmon, length: 14, width: 3.2, low: 15, high: 24),
+  green(Art.apartmentGreen, length: 13, width: 3.2, low: 14, high: 22),
+  grey(Art.apartmentGrey, length: 13, width: 3.2, low: 16, high: 26);
 
   const _BoxKind(
     this.art, {

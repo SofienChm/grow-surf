@@ -446,6 +446,11 @@ enum _PropKind {
   crossingSignal(Art.crossingSignal, 95),
   crossingBarrier(Art.crossingBarrier, 280),
   cabin(Art.cabin, 520),
+  trafficLight(Art.trafficLight, 110),
+  van(Art.van, 300),
+  sedan(Art.sedan, 290),
+  suv(Art.suv, 300),
+  cityBus(Art.cityBus, 360),
 
   /// Over the way, as wide as the canyon (see [_Prop.width]).
   bridge(Art.bridge, 0),
