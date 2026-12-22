@@ -22,7 +22,7 @@ N, OUT = 'assets/images/needs/stage5/', 'assets/images/stage5/'
 OBJECTS = [
     ('tent', 520, 10, 30),
     ('bonfire', 360, 10, 30),
-    ('crossing_signal', 260, 10, 30),
+    ('crossing_signal', 260, 22, 44),
     ('crossing_barrier', 700, 10, 30),
     ('cabin', 800, 10, 30),
 ]
