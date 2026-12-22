@@ -2675,7 +2675,8 @@ void main() {
         final start = game.player.lateral;
         final finger = await tester.startGesture(const Offset(150, 600));
         await finger.moveBy(const Offset(25, 0));
-        for (var i = 0; i < 30; i++) {
+        // Before the sled reaches its largest angle.
+        for (var i = 0; i < 15; i++) {
           game.update(_frame);
         }
         await finger.up();

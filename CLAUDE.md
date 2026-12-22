@@ -69,7 +69,10 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
   2026-12-22: beside the player looked bad). It leaves as much later as it
   takes to ride that far, so the race stays exactly as fair as before.
 - Game speed: `worldSpeedPerKmh` 0.34 since 2026-12-22 (was 0.45; the user
-  could not control the sled). The km/h shown are unchanged. Stage 4's
+  could not control the sled). The km/h shown are unchanged. Speed across
+  the slope still uses the old 0.45 (`crossSpeedPerKmh`), and the same day
+  steering was made quicker (`maxTurnRate` 4.2, `turnSmoothTime` 0.04,
+  `snowGrip` 22, `fallLineReturn` 4) because the user felt a delay. Stage 4's
   snowball start was moved from 19 to 25 s to match.
 - Fewer obstacles since 2026-12-22 (asked by the user, solo and friends):
   `emptyRowShare` of the rows have only pickups, and a second obstacle

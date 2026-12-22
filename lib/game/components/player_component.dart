@@ -203,7 +203,7 @@ class PlayerComponent extends RacerComponent {
     _stumbleLeft = math.max(0, _stumbleLeft - dt);
     pull.scale(math.exp(-18 * dt)); // Snaps forward out of the slingshot.
 
-    _steer(dt, onIce: onIce, metresPerSecond: metresPerSecond);
+    _steer(dt, onIce: onIce);
     _moveUpAndDown(dt, slope * metresPerSecond * GameTuning.designPerMetreUp);
     // The body leans with the turning, not with the stick.
     animate(dt, sideways: 2 * _turnRate / GameTuning.maxTurnRate);
@@ -252,13 +252,12 @@ class PlayerComponent extends RacerComponent {
 
   /// The stick turns the sled; the sled goes the way it points, as fast
   /// across the slope as its angle and speed give, once the snow grips.
-  void _steer(
-    double dt, {
-    required bool onIce,
-    required double metresPerSecond,
-  }) {
+  void _steer(double dt, {required bool onIce}) {
     final speed = speedKmh;
-    final input = _aimAt == null ? stick : _autoStick(metresPerSecond);
+    // Across the slope the sled is quicker than along it (see
+    // GameTuning.crossSpeedPerKmh), so that steering answers at once.
+    final crossSpeed = speed * GameTuning.crossSpeedPerKmh;
+    final input = _aimAt == null ? stick : _autoStick(crossSpeed);
 
     // 1. Turning speed, softly following the stick; little in the air.
     final fast = ((speed - 40) / 60).clamp(0.0, 1.0);
@@ -317,8 +316,7 @@ class PlayerComponent extends RacerComponent {
     _onBank = onBank;
 
     // 3. Speed across the slope follows the angle; on ice only slowly.
-    final wanted =
-        math.sin(heading) * metresPerSecond / GameTuning.metresPerLateral;
+    final wanted = math.sin(heading) * crossSpeed / GameTuning.metresPerLateral;
     final grip = isAirborne
         ? GameTuning.airGrip
         : onIce
@@ -340,11 +338,13 @@ class PlayerComponent extends RacerComponent {
   }
 
   /// The stick a player would hold to get to [_aimAt].
-  double _autoStick(double metresPerSecond) {
+  double _autoStick(double crossSpeed) {
     final across = ((_aimAt! - lateral) * 5).clamp(-6.0, 6.0);
     final sine =
-        (across * GameTuning.metresPerLateral / math.max(metresPerSecond, 1))
-            .clamp(-0.9, 0.9);
+        (across * GameTuning.metresPerLateral / math.max(crossSpeed, 1)).clamp(
+          -0.9,
+          0.9,
+        );
     final wantedHeading = math.asin(sine);
     return ((wantedHeading - heading) * 8 - _turnRate * 0.3).clamp(-1.0, 1.0);
   }

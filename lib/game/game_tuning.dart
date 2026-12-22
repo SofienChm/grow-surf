@@ -10,6 +10,10 @@ abstract final class GameTuning {
   /// until 2026-12-22, when the user found it too fast to control.
   static const double worldSpeedPerKmh = 0.34;
 
+  /// The same for the speed across the slope: kept at the old 0.45 when the
+  /// race was slowed down, so that steering did not get slower with it.
+  static const double crossSpeedPerKmh = 0.45;
+
   /// Long frames are simulated in steps of at most this many seconds.
   static const double maxStep = 1 / 60;
 
@@ -258,10 +262,10 @@ abstract final class GameTuning {
   static const double stickFade = 0.5;
 
   /// Turning speed at full stick, radians per second.
-  static const double maxTurnRate = 3.0;
+  static const double maxTurnRate = 4.2;
 
   /// Time the turning speed takes to follow the stick. Small is instant.
-  static const double turnSmoothTime = 0.08;
+  static const double turnSmoothTime = 0.04;
 
   /// Share of the turning left in the air (Sled Surfers: 0.15).
   static const double airSteer = 0.15;
@@ -276,12 +280,12 @@ abstract final class GameTuning {
 
   /// Per second, how fast the sled turns back down the slope without a
   /// finger to the side, and while steering.
-  static const double fallLineReturn = 2.5;
+  static const double fallLineReturn = 4;
   static const double fallLineReturnSteering = 0.3;
 
   /// How fast the speed across the slope follows the angle: the grip of the
   /// snow. Low means sliding. In the air it keeps nearly all of it.
-  static const double snowGrip = 14;
+  static const double snowGrip = 22;
   static const double iceGrip = 2;
   static const double airGrip = 1;
 
