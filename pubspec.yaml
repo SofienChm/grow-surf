@@ -78,6 +78,7 @@ flutter:
     - assets/images/stage3/
     - assets/images/stage4/
     - assets/images/stage5/
+    - assets/images/stage6/
     - assets/audio/
 
   fonts:

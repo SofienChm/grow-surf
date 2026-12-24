@@ -17,6 +17,8 @@ class StageSelector extends StatelessWidget {
   final ValueChanged<RaceStage> onSelect;
   final bool Function(RaceStage) isUnlocked;
 
+  static const int _perRow = 3;
+
   @override
   Widget build(BuildContext context) {
     // Taps between the buttons must not start the race.
@@ -27,11 +29,25 @@ class StageSelector extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 340),
         child: ValueListenableBuilder<RaceStage>(
           valueListenable: selected,
-          builder: (context, current, _) => Row(
-            spacing: 10,
+          // Rows of three, so that the names stay big enough to read.
+          builder: (context, current, _) => Column(
+            spacing: 8,
             children: [
-              for (final stage in RaceStage.values)
-                Expanded(child: _button(stage, isSelected: stage == current)),
+              for (var row = 0; row < RaceStage.values.length; row += _perRow)
+                Row(
+                  spacing: 10,
+                  children: [
+                    for (var i = row; i < row + _perRow; i++)
+                      Expanded(
+                        child: i < RaceStage.values.length
+                            ? _button(
+                                RaceStage.values[i],
+                                isSelected: RaceStage.values[i] == current,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                  ],
+                ),
             ],
           ),
         ),

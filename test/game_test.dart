@@ -116,9 +116,7 @@ void _openStage(GrowSurfersGame game, RaceStage stage, {int level = 1}) {
   _openBefore(progression, stage);
   progression.selectStage(game.stage.value);
   game.selectStage(stage);
-    progression.recordRun(
-      const RunStats(raceLength: 1, outcome: RunOutcome.won),
-    );
+  progression.recordRun(const RunStats(raceLength: 1, outcome: RunOutcome.won));
   expect(game.stage.value, stage);
   if (level == 1) return;
   progression.recordRun(const RunStats(raceLength: 1, distance: 1e7));
@@ -582,6 +580,75 @@ void main() {
       // Back in stage 3, the stage 5 pictures are freed.
       sprites[Art.tent];
       expect(sprites.missing, {Art.tent});
+    });
+  });
+
+  group('shrine canyon', () {
+    Course shrine(int seed) => Course(seed, RaceStage.shrine);
+    const layout = StageLayout.shrineCanyon;
+
+    test('has the same seven sections and ramps in every race', () {
+      expect(layout.length, RaceStage.shrine.raceLength);
+      for (final seed in [1, 2]) {
+        final course = shrine(seed);
+        final order = <Biome>[];
+        for (var at = 0.0; at < 2400; at += 5) {
+          final biome = course.biomeAt(at);
+          if (order.isEmpty || order.last != biome) order.add(biome);
+        }
+        expect(order, const [
+          Biome.crateCanyon,
+          Biome.graveField,
+          Biome.caveDrop,
+          Biome.iceCave,
+          Biome.goldenWoods,
+          Biome.longDescent,
+          Biome.templeApproach,
+        ]);
+        expect(course.ramps.map((ramp) => ramp.distance), [
+          for (final at in layout.rampDistances) closeTo(at, 2),
+        ]);
+        expect(course.rails, isEmpty);
+        expect(course.lava, isEmpty);
+      }
+    });
+
+    test('steps down into the cave and down the long descent, smoothly', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final course = shrine(seed);
+        for (var at = 0.0; at < 2500; at += 1) {
+          expect(course.curvature(at).abs(), lessThan(GameTuning.maxCurve));
+          final rise = course.height(at + 1) - course.height(at);
+          expect(rise, inInclusiveRange(-0.9, GameTuning.maxSlope));
+          expect(
+            (course.slope(at + 1) - course.slope(at)).abs(),
+            lessThan(0.09),
+          );
+          expect(course.halfWidth(at), inInclusiveRange(2.3, 3.3));
+        }
+        double drop(double from, double to) =>
+            course.height(from) - course.height(to);
+        // Two steps down into the cave, then the long descent.
+        expect(drop(700, 1000), greaterThan(45));
+        expect(drop(1800, 2060), greaterThan(45));
+        // The gravestone field and the temple are nearly flat.
+        expect(drop(2100, 2400), lessThan(20));
+      }
+    });
+
+    test('its obstacles use only its own art or art every stage has', () {
+      final kinds = {
+        for (final section in layout.sections) ...section.obstacles,
+        ObstacleKind.crateStack, // Behind the small ramps.
+      };
+      for (final kind in kinds) {
+        expect(
+          ArtGroup.shrine.paths.contains(kind.art) ||
+              !ArtGroup.values.any((group) => group.paths.contains(kind.art)),
+          isTrue,
+          reason: kind.name,
+        );
+      }
     });
   });
 
@@ -1075,9 +1142,7 @@ void main() {
     expect(second.profile.value.coins, 220);
   });
 
-  testWidgets('a win leads on to the next stage; a loss stays', (
-    tester,
-  ) async {
+  testWidgets('a win leads on to the next stage; a loss stays', (tester) async {
     final game = await _pumpGame(tester);
     await _launch(tester);
     game.bot.travelled = game.raceLength; // The rival arrives first.
@@ -1393,7 +1458,9 @@ void main() {
           for (final section in StageLayout.snowCity.sections)
             ...section.obstacles,
         },
-        RaceStage.volcano || RaceStage.junction => fail('friends only'),
+        RaceStage.volcano ||
+        RaceStage.junction ||
+        RaceStage.shrine => fail('friends only'),
       });
     }
   });

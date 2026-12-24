@@ -17,7 +17,7 @@
         },
         "stage": {
           ".write": "auth != null && data.parent().child('host').val() === auth.uid",
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
         },
         "race": {
           ".write": "auth != null && data.parent().child('host').val() === auth.uid"

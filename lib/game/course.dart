@@ -40,6 +40,15 @@ enum Biome {
   campsite,
   bigCliff,
   railValley,
+
+  // Stage 6, in this order.
+  crateCanyon,
+  graveField,
+  caveDrop,
+  iceCave,
+  goldenWoods,
+  longDescent,
+  templeApproach,
 }
 
 /// One short slice of the slope, described at its near edge.
@@ -122,6 +131,7 @@ class Course {
     RaceStage.city => StageLayout.snowCity,
     RaceStage.volcano => StageLayout.volcanoValley,
     RaceStage.junction => StageLayout.frostJunction,
+    RaceStage.shrine => StageLayout.shrineCanyon,
     _ => null,
   };
   bool get isStreet => _stage == RaceStage.street;

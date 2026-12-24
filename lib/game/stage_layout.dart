@@ -429,4 +429,98 @@ class StageLayout {
       rails: [300],
     ),
   ]);
+
+  /// Stage 6, races with friends only: the general shape of our level 9
+  /// (see STAGE6_SHRINE_CANYON.md). An ice canyon full of crates, a field of
+  /// gravestones, two steps down into an ice cave, golden woods, a long
+  /// descent with a big jump, and the way up to a mountain temple.
+  static const StageLayout shrineCanyon = StageLayout([
+    StageSection(
+      biome: Biome.crateCanyon,
+      length: 360,
+      halfWidth: 2.6,
+      grade: -0.03,
+      pieces: [CoursePiece.straight, CoursePiece.curve, CoursePiece.bumps],
+      obstacles: [ObstacleKind.crateStack, ObstacleKind.snowdrift],
+      rowSpacing: 24,
+      ramps: [RampPlan(240, flight: 50, drop: 6)],
+      isWalled: true,
+    ),
+    StageSection(
+      biome: Biome.graveField,
+      length: 340,
+      halfWidth: 3.2,
+      grade: -0.02,
+      pieces: [
+        CoursePiece.straight,
+        CoursePiece.bumps,
+        CoursePiece.curve,
+        CoursePiece.ice,
+      ],
+      obstacles: [
+        ObstacleKind.gravestone,
+        ObstacleKind.snowdrift,
+        ObstacleKind.snowman,
+      ],
+      ramps: [RampPlan(180, flight: 55, drop: 10)],
+    ),
+    StageSection(
+      biome: Biome.caveDrop,
+      length: 300,
+      halfWidth: 3.0,
+      grade: -0.06,
+      pieces: [CoursePiece.bumps],
+      obstacles: [ObstacleKind.stalagmite, ObstacleKind.snowdrift],
+      ramps: [
+        RampPlan(30, flight: 84, drop: 26, width: 300),
+        RampPlan(170, flight: 76, drop: 22, width: 280),
+      ],
+    ),
+    StageSection(
+      biome: Biome.iceCave,
+      length: 400,
+      halfWidth: 2.4,
+      grade: -0.05,
+      pieces: [CoursePiece.straight, CoursePiece.curve],
+      obstacles: [ObstacleKind.stalagmite, ObstacleKind.snowdrift],
+      rowSpacing: 26,
+      isWalled: true,
+    ),
+    StageSection(
+      biome: Biome.goldenWoods,
+      length: 400,
+      halfWidth: 3.2,
+      grade: -0.04,
+      pieces: [CoursePiece.bumps, CoursePiece.curve, CoursePiece.ice],
+      obstacles: [
+        ObstacleKind.goldenTree,
+        ObstacleKind.gravestone,
+        ObstacleKind.snowdrift,
+      ],
+      ramps: [RampPlan(200, flight: 55, drop: 10)],
+    ),
+    StageSection(
+      biome: Biome.longDescent,
+      length: 260,
+      halfWidth: 3.2,
+      grade: -0.07,
+      pieces: [CoursePiece.straight, CoursePiece.bumps],
+      obstacles: [ObstacleKind.stalagmite, ObstacleKind.snowdrift],
+      ramps: [RampPlan(60, flight: 110, drop: 40, width: 320)],
+    ),
+    StageSection(
+      biome: Biome.templeApproach,
+      length: 340,
+      halfWidth: 2.6,
+      grade: -0.02,
+      pieces: [CoursePiece.straight, CoursePiece.curve],
+      obstacles: [
+        ObstacleKind.brazier,
+        ObstacleKind.crateStack,
+        ObstacleKind.snowdrift,
+      ],
+      rowSpacing: 26,
+      ramps: [RampPlan(90, flight: 52, drop: 7, isPink: true)],
+    ),
+  ]);
 }

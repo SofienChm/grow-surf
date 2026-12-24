@@ -39,7 +39,14 @@ enum ObstacleKind {
   // Stage 5.
   van(Art.van, width: 300, severity: 1, isBig: true),
   sedan(Art.sedan, width: 290, severity: 1, isBig: true),
-  suv(Art.suv, width: 300, severity: 1, isBig: true);
+  suv(Art.suv, width: 300, severity: 1, isBig: true),
+
+  // Stage 6.
+  crateStack(Art.crateStack, width: 150, severity: 1),
+  gravestone(Art.gravestone, width: 125, severity: 0.9),
+  stalagmite(Art.stalagmite, width: 130, severity: 1),
+  brazier(Art.brazier, width: 125, severity: 0.9),
+  goldenTree(Art.goldenTree, width: 330, severity: 1, isBig: true, trunk: 0.3);
 
   const ObstacleKind(
     this.art, {

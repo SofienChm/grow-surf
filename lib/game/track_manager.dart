@@ -188,9 +188,11 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     if (!plan.isBig) {
       _spawn(
         ObstacleComponent(
-          kind: course.stage == RaceStage.volcano
-              ? ObstacleKind.basalt
-              : ObstacleKind.buriedCar,
+          kind: switch (course.stage) {
+            RaceStage.volcano => ObstacleKind.basalt,
+            RaceStage.shrine => ObstacleKind.crateStack,
+            _ => ObstacleKind.buriedCar,
+          },
           trackDistance: at + GameTuning.rampToCarGap + 8,
           lateral: ramp.lateral,
           variant: _random.nextInt(1 << 10),

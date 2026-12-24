@@ -110,6 +110,7 @@ class StageTheme {
     RaceStage.city => _stormy,
     RaceStage.volcano => _volcano,
     RaceStage.junction => _junction,
+    RaceStage.shrine => _shrine,
   };
 
   static const StageTheme _sunny = StageTheme(
@@ -253,6 +254,45 @@ class StageTheme {
     flakes: 40,
     drawDepth: GameTuning.cityDrawDepth,
     sceneryDepth: 360,
+    spawnDepth: 250,
+    horizonFraction: 0.27,
+    playerLineFraction: 0.54,
+    lateralUnitFraction: 0.32,
+    maxPitchShift: 0.2,
+  );
+
+  /// Stage 6: a bright frosty day between ice cliffs, golden woods below.
+  static const StageTheme _shrine = StageTheme(
+    sky: [Color(0xFF3C8BE0), Color(0xFF88C6F0), Color(0xFFE0F2FB)],
+    fog: 0xFFC2E2F4,
+    fogStart: 60,
+    fogEnd: 380,
+    fogCoversThings: true,
+    layers: [
+      BackdropLayer(Art.clouds, height: 0.24, rate: 0.2, raise: 0.07),
+      BackdropLayer(
+        Art.shrinePeaks,
+        height: 0.21,
+        rate: 0.45,
+        sink: 4,
+        inFront: true,
+        onFarEdge: true,
+      ),
+      BackdropLayer(
+        Art.shrineWoods,
+        height: 0.06,
+        rate: 0.75,
+        sink: 5,
+        inFront: true,
+        onFarEdge: true,
+      ),
+    ],
+    snowLight: 0xFFF1F7FB,
+    snowShade: 0xFFC8DCEC,
+    snowDip: 0xFFA9C4DE,
+    flakes: 34,
+    drawDepth: GameTuning.cityDrawDepth,
+    sceneryDepth: 350,
     spawnDepth: 250,
     horizonFraction: 0.27,
     playerLineFraction: 0.54,

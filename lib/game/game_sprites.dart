@@ -95,6 +95,25 @@ abstract final class Art {
   static const String suv = 'stage5/suv.png';
   static const String cityBus = 'stage5/city_bus.png';
 
+  // Stage 6. See STAGE6_SHRINE_CANYON.md, part B. Made by
+  // `tool/cut_stage6.py` from the user's pictures.
+  static const String shrinePeaks = 'stage6/bg_stage6_peaks.png';
+  static const String shrineWoods = 'stage6/bg_stage6_goldwoods.png';
+  static const String wallIceCliff = 'stage6/wall_ice_cliff.png';
+  static const String wallCaveRock = 'stage6/wall_cave_rock.png';
+  static const String crateStack = 'stage6/crate_stack.png';
+  static const String gravestone = 'stage6/gravestone.png';
+  static const String stalagmite = 'stage6/stalagmite.png';
+  static const String spiritStatue = 'stage6/spirit_statue.png';
+  static const String goldenTree = 'stage6/golden_tree.png';
+  static const String snowPile = 'stage6/snow_pile.png';
+  static const String guardianLion = 'stage6/guardian_lion.png';
+  static const String brazier = 'stage6/brazier.png';
+  static const String well = 'stage6/well.png';
+  static const String woodSign = 'stage6/signpost.png';
+  static const String templeGate = 'stage6/temple_gate.png';
+  static const String caveArch = 'stage6/cave_arch.png';
+
   static const String crystal = 'pickups/crystal.png';
   static const String coin = 'pickups/coin.png';
 
@@ -139,6 +158,8 @@ abstract final class Art {
     citySkyline,
     volcanoRange,
     volcanoWoods,
+    shrinePeaks,
+    shrineWoods,
     windmillBlades, // Must keep turning around its centre.
     ...sleds, // The bowl is at the same place in each, see [bowl].
     rivalSled,
@@ -207,6 +228,18 @@ abstract final class Art {
     sedan,
     suv,
     cityBus,
+    crateStack,
+    gravestone,
+    stalagmite,
+    spiritStatue,
+    goldenTree,
+    snowPile,
+    guardianLion,
+    brazier,
+    well,
+    woodSign,
+    templeGate,
+    caveArch,
     crystal,
     coin,
   ];
@@ -217,7 +250,7 @@ abstract final class Art {
   };
 
   /// Art that only stages 1 and 2 use. Everything not listed here, in
-  /// [_cityOnly], [_volcanoOnly] or [_junctionOnly] is used everywhere. Check `game_test.dart` ("every stage
+  /// [_cityOnly], [_volcanoOnly], [_junctionOnly] or [_shrineOnly] is used everywhere. Check `game_test.dart` ("every stage
   /// finds all its art") after adding art to a stage.
   static const List<String> _hillsOnly = [
     farLayer,
@@ -312,6 +345,26 @@ abstract final class Art {
     cityBus,
   ];
 
+  /// Art that only stage 6 uses.
+  static const List<String> _shrineOnly = [
+    shrinePeaks,
+    shrineWoods,
+    wallIceCliff,
+    wallCaveRock,
+    crateStack,
+    gravestone,
+    stalagmite,
+    spiritStatue,
+    goldenTree,
+    snowPile,
+    guardianLion,
+    brazier,
+    well,
+    woodSign,
+    templeGate,
+    caveArch,
+  ];
+
   /// Where the bowl is in every sled picture, as fractions of the canvas.
   /// Wings, nose and engine stick out of it.
   static const Rect bowl = Rect.fromLTRB(0.099, 0.193, 0.901, 0.807);
@@ -345,7 +398,8 @@ enum ArtGroup {
   hills(Art._hillsOnly),
   city(Art._cityOnly),
   volcano(Art._volcanoOnly),
-  junction(Art._junctionOnly);
+  junction(Art._junctionOnly),
+  shrine(Art._shrineOnly);
 
   const ArtGroup(this.paths);
 
@@ -356,6 +410,7 @@ enum ArtGroup {
     RaceStage.city => city,
     RaceStage.volcano => volcano,
     RaceStage.junction => junction,
+    RaceStage.shrine => shrine,
   };
 
   static final Set<String> _all = {for (final group in values) ...group.paths};
@@ -590,6 +645,7 @@ class GameSprites {
     ArtGroup.city => RaceStage.city,
     ArtGroup.volcano => RaceStage.volcano,
     ArtGroup.junction => RaceStage.junction,
+    ArtGroup.shrine => RaceStage.shrine,
   };
 
   /// Loads one picture: whole or trimmed to its visible pixels, and with the

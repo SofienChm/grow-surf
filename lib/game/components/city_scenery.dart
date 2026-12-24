@@ -19,7 +19,12 @@ enum _BoxKind {
   // Stage 5: apartment blocks.
   salmon(Art.apartmentSalmon, length: 14, width: 3.2, low: 15, high: 24),
   green(Art.apartmentGreen, length: 13, width: 3.2, low: 14, high: 22),
-  grey(Art.apartmentGrey, length: 13, width: 3.2, low: 16, high: 26);
+  grey(Art.apartmentGrey, length: 13, width: 3.2, low: 16, high: 26),
+
+  // Stage 6: ice cliffs and the rock of the cave.
+  shrineIce(Art.wallIceCliff, length: 12, width: 4, low: 13, high: 22),
+  shrineIceFar(Art.wallIceCliff, length: 20, width: 9, low: 20, high: 36),
+  caveRock(Art.wallCaveRock, length: 10, width: 3, low: 15, high: 21);
 
   const _BoxKind(
     this.art, {
@@ -132,6 +137,8 @@ extension on SceneryComponent {
           _PropKind.station => false, // The sign must stay readable.
           // The arm reaches over the street.
           _PropKind.lamp || _PropKind.crossingBarrier => side > 0,
+          // They face the way.
+          _PropKind.guardianLion || _PropKind.woodSign => side < 0,
           _ => _random.nextBool(),
         },
         variant: _random.nextInt(1 << 10),

@@ -17,12 +17,11 @@ enum RaceStage {
 
   /// From a city street over two drops and a highway, off a huge cliff into
   /// a valley with a railway crossing. Only in races with friends.
-  junction(
-    'STAGE 5',
-    'Frost Junction',
-    raceLength: 2400,
-    friendsOnly: true,
-  );
+  junction('STAGE 5', 'Frost Junction', raceLength: 2400, friendsOnly: true),
+
+  /// Through an ice canyon of crates, a field of gravestones and an ice cave
+  /// to a mountain temple. Only in races with friends.
+  shrine('STAGE 6', 'Shrine Canyon', raceLength: 2400, friendsOnly: true);
 
   const RaceStage(
     this.title,

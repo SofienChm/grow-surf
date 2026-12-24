@@ -14,6 +14,7 @@ import 'fog_painter.dart';
 part 'city_scenery.dart';
 part 'volcano_scenery.dart';
 part 'junction_scenery.dart';
+part 'shrine_scenery.dart';
 
 /// Trees, houses, windmills, presents and more on both sides of the slope.
 ///
@@ -68,6 +69,9 @@ class SceneryComponent extends Component
   /// Stage 5: railway crossings that have their signals.
   int _railsBuilt = 0;
 
+  /// Stage 6: cave arches and temple gates already placed.
+  int _spansBuilt = 0;
+
   final Map<int, _PropKind> _lastLandmark = {};
   final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
   final Paint _shadow = Paint();
@@ -79,6 +83,7 @@ class SceneryComponent extends Component
     _nextLandmark = 12;
     _resetCity();
     _railsBuilt = 0;
+    _spansBuilt = 0;
   }
 
   @override
@@ -94,6 +99,7 @@ class SceneryComponent extends Component
       final added = switch (course.stage) {
         RaceStage.volcano => _fillVolcano(end),
         RaceStage.junction => _fillJunction(end),
+        RaceStage.shrine => _fillShrine(end),
         _ => _fillCity(end),
       };
       if (added) {
@@ -284,7 +290,8 @@ class SceneryComponent extends Component
       );
       if (ground.dx + reach < 0 || ground.dx - reach > view.width) continue;
 
-      final height = width * game.sprites.aspect(prop.kind.art);
+      final height =
+          width * game.sprites.aspect(prop.kind.art) * prop.kind.tall;
       final crest =
           view.crestY(
             depth,
@@ -312,7 +319,7 @@ class SceneryComponent extends Component
       }
       canvas.translate(ground.dx, ground.dy);
       // The light comes from the left, so shadows fall to the right.
-      if (prop.kind != _PropKind.bridge) {
+      if (!prop.kind.spans) {
         canvas.drawOval(
           Rect.fromCenter(
             center: Offset(width * 0.14, 0),
@@ -452,8 +459,25 @@ enum _PropKind {
   suv(Art.suv, 300),
   cityBus(Art.cityBus, 360),
 
+  // Stage 6.
+  crateStack(Art.crateStack, 200),
+  gravestone(Art.gravestone, 150),
+  stalagmite(Art.stalagmite, 210),
+  spiritStatue(Art.spiritStatue, 190),
+  goldenTree(Art.goldenTree, 380),
+  snowPile(Art.snowPile, 260),
+  guardianLion(Art.guardianLion, 230),
+  brazier(Art.brazier, 150),
+  well(Art.well, 230),
+  woodSign(Art.woodSign, 120),
+
   /// Over the way, as wide as the canyon (see [_Prop.width]).
-  bridge(Art.bridge, 0),
+  bridge(Art.bridge, 0, spans: true),
+
+  /// Stand on the snow on both sides with the way through the middle. The
+  /// pictures are wide, so they are drawn a little lower than they are.
+  caveArch(Art.caveArch, 0, spans: true, tall: 0.55),
+  templeGate(Art.templeGate, 0, spans: true, tall: 0.7),
 
   /// Drawn as a box with the picture in [_Prop.art].
   box('', 0);
@@ -463,6 +487,8 @@ enum _PropKind {
     this.width, {
     double? span,
     this.landmarkIn = const {},
+    this.spans = false,
+    this.tall = 1,
   }) : span = span ?? width;
 
   final String art;
@@ -474,6 +500,12 @@ enum _PropKind {
   /// Where it stands as a landmark. Empty for small things.
   final Set<Biome> landmarkIn;
   bool get isLandmark => landmarkIn.isNotEmpty;
+
+  /// Reaches over the whole way, so it has no shadow.
+  final bool spans;
+
+  /// Height as a share of what the picture's shape gives.
+  final double tall;
 }
 
 class _Prop {
