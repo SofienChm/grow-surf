@@ -12,6 +12,7 @@ import 'components/ramp_component.dart';
 import 'components/track_entity.dart';
 import 'course.dart';
 import 'game_tuning.dart';
+import 'shrine_level.dart';
 import 'stage_layout.dart';
 
 /// Fills the track with rows of entities just inside the spawn depth.
@@ -31,6 +32,9 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
   final List<TrackEntity> _entities = [];
   double _nextRow = GameTuning.firstRowDistance;
   int _nextRamp = 0;
+
+  /// Stage 6: the next of [ShrineLevel.things] to look at.
+  int _nextThing = 0;
 
   /// Stage 4: decides the side and weave of the giant snowball.
   double snowballPhase = 0;
@@ -58,6 +62,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     _entities.clear();
     _nextRow = GameTuning.firstRowDistance;
     _nextRamp = 0;
+    _nextThing = 0;
     _trailLane = GameTuning.lanes.length ~/ 2;
     game.perspective.course.generate(_random.nextInt(1 << 31), stage: stage);
     _spawn(FinishGateComponent(trackDistance: stage.raceLength));
@@ -123,6 +128,7 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
       final pad = _pads.removeAt(0);
       _spawn(BoostPadComponent(trackDistance: pad.at, lateral: pad.lateral));
     }
+    if (course.stage == RaceStage.shrine) _spawnLevelThings(horizon);
     while (_nextRow <= horizon && _nextRow < lastRow) {
       final layout = course.layout;
       if (layout != null) {
@@ -180,6 +186,8 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
     final plan = ramp.plan!;
     final at = ramp.distance;
     _spawn(RampComponent(trackDistance: at, lateral: ramp.lateral, plan: plan));
+    // Stage 6 has only what level 9 has.
+    if (course.stage == RaceStage.shrine) return true;
     void pickup(CollectibleKind kind, double at) =>
         _spawnPickup(kind, at, ramp.lateral);
     for (final before in const [11.0, 7.0, 3.0]) {
@@ -227,6 +235,54 @@ class TrackManager extends Component with HasGameReference<GrowSurfersGame> {
       _spawnObstacle(other, at + 10, _streetLaneFor(other, trail));
     }
   }
+
+  /// Stage 6: what level 9 has inside the way, up to [horizon], at its own
+  /// place. Its coins are crystals here. The rest stands beside the way
+  /// (see `shrine_scenery.dart`).
+  void _spawnLevelThings(double horizon) {
+    const things = ShrineLevel.things;
+    final course = game.perspective.course;
+    while (_nextThing < things.length && things[_nextThing].$1 <= horizon) {
+      final (at, sideways, thing) = things[_nextThing++];
+      if (sideways.abs() > ShrineLevel.wayHalfWidth) continue;
+      final lateral = course.levelLateral(at, sideways);
+      if (thing == LevelThing.coin) {
+        _spawnPickup(CollectibleKind.crystal, at, lateral);
+        continue;
+      }
+      final kind = levelObstacle(thing);
+      if (kind == null) continue;
+      _spawn(
+        ObstacleComponent(
+          kind: kind,
+          trackDistance: at,
+          lateral: lateral,
+          mirrored: lateral > 0,
+          variant: at.round(),
+        ),
+      );
+    }
+  }
+
+  /// What a thing of level 9 is when it stands in the way. Null for those
+  /// that never do, or that are not obstacles.
+  static ObstacleKind? levelObstacle(LevelThing thing) => switch (thing) {
+    LevelThing.tree => ObstacleKind.goldenTree,
+    LevelThing.gravestone => ObstacleKind.gravestone,
+    LevelThing.crate => ObstacleKind.crateStack,
+    LevelThing.snowPile => ObstacleKind.snowPile,
+    LevelThing.stalagmite || LevelThing.column => ObstacleKind.stalagmite,
+    LevelThing.statue => ObstacleKind.spiritStatue,
+    LevelThing.bowl => ObstacleKind.brazier,
+    LevelThing.well => ObstacleKind.well,
+    LevelThing.barrier => ObstacleKind.barrier,
+    LevelThing.lion ||
+    LevelThing.house ||
+    LevelThing.coin ||
+    LevelThing.arch ||
+    LevelThing.gate ||
+    LevelThing.ramp => null,
+  };
 
   /// The [preferred] lane if it is clear, otherwise the closest clear one.
   double safestLane({

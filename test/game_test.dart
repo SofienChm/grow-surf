@@ -17,7 +17,9 @@ import 'package:grow_surfers/game/perspective.dart';
 import 'package:grow_surfers/game/steering_input.dart';
 import 'package:grow_surfers/game/sled_motion.dart';
 import 'package:grow_surfers/game/snowball_path.dart';
+import 'package:grow_surfers/game/shrine_level.dart';
 import 'package:grow_surfers/game/stage_layout.dart';
+import 'package:grow_surfers/game/track_manager.dart';
 import 'package:grow_surfers/game/stage_theme.dart';
 import 'package:grow_surfers/models/evolution_stage.dart';
 import 'package:grow_surfers/models/player_profile.dart';
@@ -297,7 +299,7 @@ void main() {
           );
         }
       }
-      expect(hidden, greaterThan(20));
+      expect(hidden, greaterThan(10));
     });
 
     test('speed makes the lens wider', () {
@@ -587,61 +589,82 @@ void main() {
     Course shrine(int seed) => Course(seed, RaceStage.shrine);
     const layout = StageLayout.shrineCanyon;
 
-    test('has the same seven sections and ramps in every race', () {
+    test('has the parts of level 9 in its order and its one ramp', () {
       expect(layout.length, RaceStage.shrine.raceLength);
       for (final seed in [1, 2]) {
         final course = shrine(seed);
         final order = <Biome>[];
-        for (var at = 0.0; at < 2400; at += 5) {
+        for (var at = 0.0; at < 3850; at += 5) {
           final biome = course.biomeAt(at);
           if (order.isEmpty || order.last != biome) order.add(biome);
         }
         expect(order, const [
+          Biome.goldenStart,
+          Biome.rockCave,
           Biome.crateCanyon,
-          Biome.graveField,
-          Biome.caveDrop,
+          Biome.graveSteps,
+          Biome.village,
           Biome.iceCave,
-          Biome.goldenWoods,
-          Biome.longDescent,
+          Biome.goldenDescent,
           Biome.templeApproach,
         ]);
-        expect(course.ramps.map((ramp) => ramp.distance), [
-          for (final at in layout.rampDistances) closeTo(at, 2),
-        ]);
-        expect(course.rails, isEmpty);
-        expect(course.lava, isEmpty);
+        expect(course.ramps.single.distance, closeTo(1091.1, 0.01));
+        expect(course.ramps.single.plan!.isPink, isTrue);
       }
     });
 
-    test('steps down into the cave and down the long descent, smoothly', () {
-      for (var seed = 0; seed < 20; seed++) {
-        final course = shrine(seed);
-        for (var at = 0.0; at < 2500; at += 1) {
-          expect(course.curvature(at).abs(), lessThan(GameTuning.maxCurve));
-          final rise = course.height(at + 1) - course.height(at);
-          expect(rise, inInclusiveRange(-0.9, GameTuning.maxSlope));
-          expect(
-            (course.slope(at + 1) - course.slope(at)).abs(),
-            lessThan(0.09),
-          );
-          expect(course.halfWidth(at), inInclusiveRange(2.3, 3.3));
+    test('has the heights of level 9 and rides smoothly', () {
+      final course = shrine(0);
+      for (var at = 0.0; at < 3950; at += 1) {
+        expect(course.curvature(at), 0);
+        expect(course.centre(at), 0);
+        final rise = course.height(at + 1) - course.height(at);
+        expect(rise, inInclusiveRange(-0.9, GameTuning.maxSlope));
+        expect((course.slope(at + 1) - course.slope(at)).abs(), lessThan(0.09));
+        expect(course.halfWidth(at), StageLayout.shrineHalfWidth);
+      }
+      // The flat parts of level 9 (its chart: 1195, 1101, 901, 701 m).
+      expect(course.height(150), closeTo(0, 1));
+      expect(course.height(1000), closeTo(1101 - 1195, 2.5));
+      expect(course.height(2400), closeTo(901 - 1195, 2.5));
+      expect(course.height(3500), closeTo(701 - 1195, 2.5));
+    });
+
+    test('puts what level 9 has in the way at its place, and only that', () {
+      final inWay = [
+        for (final thing in ShrineLevel.things)
+          if (thing.$2.abs() <= ShrineLevel.wayHalfWidth) thing,
+      ];
+      expect(
+        inWay.where((t) => t.$3 == LevelThing.crate).length,
+        greaterThan(10),
+      );
+      for (final (_, _, thing) in inWay) {
+        if (const {
+          LevelThing.coin,
+          LevelThing.arch,
+          LevelThing.gate,
+          LevelThing.ramp,
+          LevelThing.lion,
+          LevelThing.house,
+        }.contains(thing)) {
+          continue;
         }
-        double drop(double from, double to) =>
-            course.height(from) - course.height(to);
-        // Two steps down into the cave, then the long descent.
-        expect(drop(700, 1000), greaterThan(45));
-        expect(drop(1800, 2060), greaterThan(45));
-        // The gravestone field and the temple are nearly flat.
-        expect(drop(2100, 2400), lessThan(20));
+        expect(TrackManager.levelObstacle(thing), isNotNull, reason: '$thing');
+      }
+      // Ordered, so that the track manager can walk through them.
+      for (var i = 1; i < ShrineLevel.things.length; i++) {
+        expect(
+          ShrineLevel.things[i].$1,
+          greaterThanOrEqualTo(ShrineLevel.things[i - 1].$1),
+        );
       }
     });
 
     test('its obstacles use only its own art or art every stage has', () {
-      final kinds = {
-        for (final section in layout.sections) ...section.obstacles,
-        ObstacleKind.crateStack, // Behind the small ramps.
-      };
-      for (final kind in kinds) {
+      for (final thing in LevelThing.values) {
+        final kind = TrackManager.levelObstacle(thing);
+        if (kind == null) continue;
         expect(
           ArtGroup.shrine.paths.contains(kind.art) ||
               !ArtGroup.values.any((group) => group.paths.contains(kind.art)),

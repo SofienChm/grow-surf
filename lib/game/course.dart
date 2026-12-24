@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../models/race_stage.dart';
 import 'game_tuning.dart';
+import 'shrine_level.dart';
 import 'stage_layout.dart';
 import 'stage_theme.dart';
 
@@ -42,12 +43,13 @@ enum Biome {
   railValley,
 
   // Stage 6, in this order.
+  goldenStart,
+  rockCave,
   crateCanyon,
-  graveField,
-  caveDrop,
+  graveSteps,
+  village,
   iceCave,
-  goldenWoods,
-  longDescent,
+  goldenDescent,
   templeApproach,
 }
 
@@ -153,8 +155,9 @@ class Course {
     _base = 0;
     _grade = 0;
     if (isStreet) _untilTurn = _pick(2, 3);
+    if (stage == RaceStage.shrine) _halfWidth = StageLayout.shrineHalfWidth;
     addStraight(_count(GameTuning.startStraight));
-    _buildLayout();
+    stage == RaceStage.shrine ? _buildFromHeights() : _buildLayout();
     _extendTo(_theme.drawDepth * 2);
   }
 
@@ -313,6 +316,95 @@ class Course {
       }
       from = end;
     }
+  }
+
+  /// Stage 6: the heights of the user's level 9, on a straight way, with
+  /// the same width everywhere so that [levelLateral] keeps every object
+  /// where level 9 has it. The ramps stand where level 9 has them.
+  void _buildFromHeights() {
+    final sections = layout!.sections;
+    var from = 0.0;
+    for (final section in sections) {
+      for (final plan in section.ramps) {
+        final at = from + plan.at;
+        final (_, sideways, _) = ShrineLevel.things.firstWhere(
+          (thing) => thing.$3 == LevelThing.ramp && (thing.$1 - at).abs() < 2,
+        );
+        _ramps.add(RampSpot(at, levelLateral(at, sideways), plan: plan));
+      }
+      from += section.length;
+    }
+    final last = (ShrineLevel.heights.length - 2) * ShrineLevel.step;
+    while (_end < last) {
+      final at = _end;
+      _segments.add(
+        TrackSegment(
+          curve: 0,
+          heading: 0,
+          centre: 0,
+          height: _levelHeight(at),
+          slope: _levelSlope(at),
+          halfWidth: layout!.sectionAt(at).halfWidth,
+          iceCentre: 0,
+          iceHalfWidth: 0,
+        ),
+      );
+    }
+    _base = _levelHeight(last);
+    _grade = 0;
+    _halfWidth = sections.last.halfWidth;
+    _finishBuilt = true;
+  }
+
+  /// Sideways place in the game of something [sideways] metres from the
+  /// middle of level 9's way, which is wider than the game's. Beyond the
+  /// edge, places come [outsideShare] closer, because Unity's camera sees
+  /// much further to the sides than ours.
+  double levelLateral(double at, double sideways) {
+    final scale = layout!.sectionAt(at).halfWidth / ShrineLevel.wayHalfWidth;
+    final beyond = sideways.abs() - ShrineLevel.wayHalfWidth;
+    if (beyond <= 0) return sideways * scale;
+    return sideways.sign *
+        (ShrineLevel.wayHalfWidth + beyond * outsideShare) *
+        scale;
+  }
+
+  static const double outsideShare = 0.4;
+
+  /// Smooth through the heights of level 9 (a cubic Hermite curve).
+  double _levelHeight(double at) {
+    final (i, t) = _levelIndex(at);
+    final h = ShrineLevel.heights;
+    final t2 = t * t, t3 = t2 * t;
+    return h[i] * (2 * t3 - 3 * t2 + 1) +
+        _levelTangent(i) * (t3 - 2 * t2 + t) +
+        h[i + 1] * (3 * t2 - 2 * t3) +
+        _levelTangent(i + 1) * (t3 - t2);
+  }
+
+  double _levelSlope(double at) {
+    final (i, t) = _levelIndex(at);
+    final h = ShrineLevel.heights;
+    final t2 = t * t;
+    return (h[i] * (6 * t2 - 6 * t) +
+            _levelTangent(i) * (3 * t2 - 4 * t + 1) +
+            h[i + 1] * (6 * t - 6 * t2) +
+            _levelTangent(i + 1) * (3 * t2 - 2 * t)) /
+        ShrineLevel.step;
+  }
+
+  (int, double) _levelIndex(double at) {
+    final h = ShrineLevel.heights;
+    final i = (at / ShrineLevel.step).floor().clamp(0, h.length - 2);
+    return (i, (at - i * ShrineLevel.step) / ShrineLevel.step);
+  }
+
+  /// Change of height over one step, around height [i].
+  double _levelTangent(int i) {
+    final h = ShrineLevel.heights;
+    final a = h[math.max(0, i - 1)], b = h[math.min(h.length - 1, i + 1)];
+    final span = (i == 0 || i == h.length - 1) ? 1 : 2;
+    return (b - a) / span;
   }
 
   void _extendTo(double distance) {

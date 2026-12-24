@@ -46,6 +46,12 @@ enum ObstacleKind {
   gravestone(Art.gravestone, width: 125, severity: 0.9),
   stalagmite(Art.stalagmite, width: 130, severity: 1),
   brazier(Art.brazier, width: 125, severity: 0.9),
+  spiritStatue(Art.spiritStatue, width: 150, severity: 1),
+  well(Art.well, width: 190, severity: 1),
+  barrier(Art.woodSign, width: 110, severity: 0.9),
+
+  /// Soft snow, like a snowdrift.
+  snowPile(Art.snowPile, width: 210, severity: 0.35),
   goldenTree(Art.goldenTree, width: 330, severity: 1, isBig: true, trunk: 0.3);
 
   const ObstacleKind(

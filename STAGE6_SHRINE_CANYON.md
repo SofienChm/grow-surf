@@ -1,37 +1,58 @@
 # Stage 6 "Shrine Canyon"
 
-Races with friends only (`RaceStage.shrine`, index 5 in rooms), 2400 m.
-Added 2026-12-24. It follows the general shape of the user's level 9
-(`assets/level_09/`): high start in an ice canyon, a long flat stretch,
-steps down into an ice cave, golden woods, a long descent, a flat finish at
-a temple. Only the shape is used: nothing is placed from `objects.csv`. Our
-own track code places everything.
+Races with friends only (`RaceStage.shrine`, index 5 in rooms), 3850 m.
+Since 2026-12-24 it is the user's own Unity level 9 (`assets/level_09/`),
+as exactly as this 2.5D game allows (the user asked for this and confirmed
+that level 9 is their own project). The first version (2400 m, only the
+general shape) was replaced.
 
-## The way down (`StageLayout.shrineCanyon`)
+## How it is made
 
-| # | Biome | Metres | What happens |
-| --- | --- | --- | --- |
-| 1 | `crateCanyon` | 0 - 360 | Narrow canyon between ice cliffs, crate stacks in the way. Small ramp at 240 m. |
-| 2 | `graveField` | 360 - 700 | Wide, nearly flat field of gravestones, wells and braziers, golden trees. Ramp at 540 m. |
-| 3 | `caveDrop` | 700 - 1000 | Two big jumps down (at 730 m and 870 m), stalagmites. |
-| 4 | `iceCave` | 1000 - 1400 | Walls of dark cave rock, 5 rock arches over the way (the first is the way in), spirit statues and stalagmites. No ramps. |
-| 5 | `goldenWoods` | 1400 - 1800 | Golden trees close to the way (some in it), gravestones, ice. Ramp at 1600 m. |
-| 6 | `longDescent` | 1800 - 2060 | Steep, with a big jump at 1860 m. |
-| 7 | `templeApproach` | 2060 - 2400 | Guardian lions and braziers line the way, two temple gates over it (2090 m, 2290 m), finish. |
+`python tool/make_stage6_level.py` writes `lib/game/shrine_level.dart`
+from level 9:
 
-Obstacles: `crateStack`, `gravestone`, `stalagmite`, `brazier` and
-`goldenTree` (big: only its trunk is in the way, too high to jump), plus
-snowdrifts and snowmen. A crate stack stands behind each small ramp.
+- **Heights**: read from the chart in `overview.png`, every 10 m. Steps
+  steeper than the sled physics rides (-0.85 m per metre) are made a few
+  metres longer; every flat part keeps its height (within 4.5 m).
+- **Things**: every object of `objects.csv` within 70 m of the middle, at
+  its own distance and sideways place. Stacked crates are one stack. Ice
+  cliffs, icicles, magnets and the temple bases are left out (the walls
+  and other pictures stand for them). Cave rock that hangs 15 m or more
+  over the way becomes a rock arch over it.
 
-The cave arches and temple gates (`_PropKind.caveArch`, `templeGate`) are
-one picture over the whole way, like the lantern bridges of stage 4, but
-standing on the snow. Their width comes from the share of the picture
-between the pillars (`_archOpening`, `_gateOpening` in
-`shrine_scenery.dart`); they are drawn lower than the picture's shape
-(`tall`).
+The game (`Course._buildFromHeights`) follows those heights on a straight
+way with one width (`StageLayout.shrineHalfWidth`). Level 9's way is 16 m
+from the middle to the edge; `Course.levelLateral` scales sideways places
+to fit, and squeezes the space beyond the edge (`outsideShare`), because
+Unity's camera sees much further to the sides.
 
-The database rules allow `stage` up to 5: **deploy them before releasing
-this version** (`firebase deploy --only database --project grow-surfers`).
+- Inside the way: obstacles at their place (`TrackManager.levelObstacle`),
+  coins become crystals. Nothing is added at random. The one ramp is level
+  9's pink ramp at 1091 m.
+- Outside: scenery at its place, 1.6 times bigger, up to the walls of ice
+  or cave rock of each part (`shrine_scenery.dart`).
+
+## The parts (`StageLayout.shrineCanyon`)
+
+| Biome | Metres | Level 9 |
+| --- | --- | --- |
+| `goldenStart` | 0 - 400 | Golden trees and gravestones, ice cliffs |
+| `rockCave` | 400 - 900 | Rock arches, statues, stalagmites, two steps down |
+| `crateCanyon` | 900 - 1300 | Crates, pink ramp; well and barriers at 1320 m |
+| `graveSteps` | 1300 - 1850 | Gravestones and snow piles, steps down |
+| `village` | 1850 - 2100 | Houses (stage 5's cabin picture), trees, a well |
+| `iceCave` | 2100 - 2700 | Cave arches, statues, gravestones |
+| `goldenDescent` | 2700 - 3250 | The long descent through golden trees |
+| `templeApproach` | 3250 - 3850 | Lions, bowls (braziers), two temple gates (3429 m, 3538 m) |
+
+Practice bots ride at -3, -1 and +1 km/h (`standInShrineKmh`): on this long
+way the usual gaps left them more than 20 s behind.
+
+What it cannot copy: the 3D rock overhangs and icicles (only arches), the
+Unity camera, and the exact look of the 3D models (the user's Flow
+pictures stand for them).
+
+The database rules allow `stage` up to 5 (deployed on 2026-12-24).
 
 # Part B: the art
 

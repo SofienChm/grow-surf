@@ -363,6 +363,7 @@ abstract final class Art {
     woodSign,
     templeGate,
     caveArch,
+    cabin, // Stage 5's: the houses of level 9's village.
   ];
 
   /// Where the bowl is in every sled picture, as fractions of the canvas.

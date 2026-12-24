@@ -8,6 +8,7 @@ import '../game_tuning.dart';
 import '../course.dart';
 import '../game_sprites.dart';
 import '../grow_surfers_game.dart';
+import '../shrine_level.dart';
 import '../../ui/game_style.dart';
 import 'fog_painter.dart';
 
@@ -69,8 +70,8 @@ class SceneryComponent extends Component
   /// Stage 5: railway crossings that have their signals.
   int _railsBuilt = 0;
 
-  /// Stage 6: cave arches and temple gates already placed.
-  int _spansBuilt = 0;
+  /// Stage 6: how many of [ShrineLevel.things] are placed.
+  int _thingsPlaced = 0;
 
   final Map<int, _PropKind> _lastLandmark = {};
   final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
@@ -83,7 +84,7 @@ class SceneryComponent extends Component
     _nextLandmark = 12;
     _resetCity();
     _railsBuilt = 0;
-    _spansBuilt = 0;
+    _thingsPlaced = 0;
   }
 
   @override
@@ -463,6 +464,7 @@ enum _PropKind {
   crateStack(Art.crateStack, 200),
   gravestone(Art.gravestone, 150),
   stalagmite(Art.stalagmite, 210),
+  column(Art.stalagmite, 300),
   spiritStatue(Art.spiritStatue, 190),
   goldenTree(Art.goldenTree, 380),
   snowPile(Art.snowPile, 260),

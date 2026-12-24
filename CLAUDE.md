@@ -64,11 +64,12 @@ tiles right, 3 upgrade cards with item picture, level badge and pips, TAP TO PLA
   street, two drops, highway, campsite, big cliff, valley with a railway
   crossing. Only the shape is used: never place things from `objects.csv`.
   See `STAGE5_FROST_JUNCTION.md`.
-  6 "Shrine Canyon" (2400 m, added 2026-12-24) is also friends only. It
-  follows the general shape of the user's level 9 (`assets/level_09/`):
-  crate canyon, gravestone field, two drops into an ice cave with rock
-  arches, golden woods, a long descent, temple gates at the finish. Only
-  the shape is used. All its art is the user's. See `STAGE6_SHRINE_CANYON.md`.
+  6 "Shrine Canyon" (3850 m, friends only) is the user's own Unity level 9
+  (`assets/level_09/`), copied as exactly as the game allows, at the
+  user's request (2026-12-24): its heights, and every object at its place,
+  from `lib/game/shrine_level.dart` (made by `tool/make_stage6_level.py`;
+  never edit it by hand). Nothing on it is random. See
+  `STAGE6_SHRINE_CANYON.md`.
 - The rival waits in its own slingshot `botStartAhead` metres ahead and to
   the right (`botStartLateral`), like a starting grid (asked by the user on
   2026-12-22: beside the player looked bad). It leaves as much later as it
@@ -149,7 +150,8 @@ coins, each player picks a character (the user will draw them later).
 | `game/snowball_path.dart`, `components/giant_snowball_component.dart` | Stage 4: where the giant snowball is (race clock only), drawing it, hitting the player |
 | `components/volcano_scenery.dart`, `components/boost_pad_component.dart` | Stage 4: what stands beside the way; boost pads |
 | `components/junction_scenery.dart` | Stage 5: what stands beside the way (mostly stage 3 art), railway signals |
-| `components/shrine_scenery.dart` | Stage 6: what stands beside the way, cave arches and temple gates over it |
+| `components/shrine_scenery.dart` | Stage 6: level 9's things beside the way, walls, cave arches and temple gates over it |
+| `game/shrine_level.dart` | Stage 6: level 9's heights and things (made by `tool/make_stage6_level.py`) |
 | `game/sled_motion.dart` | Momentum and jump physics, no drawing |
 | `game/steering_input.dart` | The floating stick: one finger, offset from where it touched down |
 | `game/perspective.dart` | Chase camera: projection, lag, yaw, pitch, roll, shake, hiding behind hills |
@@ -358,7 +360,8 @@ pictures to make, see part B of `STAGE5_FROST_JUNCTION.md` (then run
 `python tool/cut_stage5.py`).
 
 Done on 2026-12-24 (tests and rendered frames, not yet on a phone): stage
-6 "Shrine Canyon" for races with friends, with the user's 16 pictures. The
+6 "Shrine Canyon" for races with friends, with the user's 16 pictures, then
+remade the same day as an exact copy of the user's level 9. The
 friends menu shows the stage buttons in rows of three. The new rules
 (`stage` up to 5) must be deployed before this version is released.
 

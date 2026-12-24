@@ -19,9 +19,9 @@ enum RaceStage {
   /// a valley with a railway crossing. Only in races with friends.
   junction('STAGE 5', 'Frost Junction', raceLength: 2400, friendsOnly: true),
 
-  /// Through an ice canyon of crates, a field of gravestones and an ice cave
-  /// to a mountain temple. Only in races with friends.
-  shrine('STAGE 6', 'Shrine Canyon', raceLength: 2400, friendsOnly: true);
+  /// The user's level 9: golden trees, a rock cave, crates, gravestone
+  /// steps, a village, an icicle cave and a temple. Only in races with friends.
+  shrine('STAGE 6', 'Shrine Canyon', raceLength: 3850, friendsOnly: true);
 
   const RaceStage(
     this.title,
